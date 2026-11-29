@@ -1722,6 +1722,25 @@
               }
             }
           },
+          "429": {
+            "description": "Kiosk PIN retry limit reached for this employee at this store.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the next attempt.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KioskPinThrottleResponse"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -10151,6 +10170,25 @@
         "type": "object",
         "title": "KioskPinRequest",
         "description": "4-6 digit store-tablet PIN, or null to clear. Validated in the domain (422)."
+      },
+      "KioskPinThrottleResponse": {
+        "properties": {
+          "error_code": {
+            "type": "string",
+            "const": "KIOSK_PIN_THROTTLED",
+            "title": "Error Code"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error_code",
+          "detail"
+        ],
+        "title": "KioskPinThrottleResponse"
       },
       "LeaveCalendarResponse": {
         "properties": {

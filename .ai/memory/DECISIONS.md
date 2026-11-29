@@ -95,3 +95,9 @@
   3. **Cross-Store Shift Scope & Overnight Manual-Day**: Allow optional `store_id` on shift creation; enforce **both** `require_store_access(target_store_id)` AND `require_employee_in_scope(employee)` for `store_manager` (preventing cross-store unauthorized scheduling and GDPR Art. 9 leave conflict leaks). Support overnight manual-day entries (`clock_out_time <= clock_in_time`, `<= 16h` cap, cross-month closing locks, Art. 34.3 ET 12h inter-shift rest).
   4. **Opt-In Full NIE/NAF Gestoría Export**: Gate `include_full_identifiers=true` strictly to `owner`/`hr`/`accountant` (`employee`/`store_manager` `403`), decrypting via `PiiCipher` with CWE-1236 CSV sanitization, `Cache-Control: no-store`, and zero PII logging.
 
+
+## ADR-018: Store-scoped Kiosk PIN cooldown (2026-11-28)
+
+The Kiosk API identifies a terminal by its authorized store. All tablets at that store share one failure counter for each tenant and employee. Five consecutive failures within a fixed five-minute window start a 60-second cooldown. An attempt during cooldown returns the remaining wait and preserves its original end time.
+
+The backend serializes PIN checks on the employee row in PostgreSQL and commits counter changes before writing attendance. Successful PIN verification clears the store counter. PIN rotation, removal and anonymization clear all counters for that employee. Expired entries are ignored and replaced on the next failure.

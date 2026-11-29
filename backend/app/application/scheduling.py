@@ -199,12 +199,6 @@ class GetWeeklyScheduleUseCase:
         padded_end = win_end_utc + timedelta(hours=24)
 
         if principal.role == UserRole.EMPLOYEE:
-            all_store_shifts = await self._shift_repo.list_by_employee_window(
-                principal.tenant_id,
-                employees[0].id,
-                window_start_utc=padded_start,
-                window_end_utc=padded_end,
-            )
             approved_leaves = await self._leave_repo.list_by_employee(
                 principal.tenant_id,
                 employees[0].id,
@@ -242,8 +236,14 @@ class GetWeeklyScheduleUseCase:
                 status=LeaveStatus.APPROVED,
             )
 
+        employee_shifts = await self._shift_repo.list_by_employees_window(
+            principal.tenant_id,
+            frozenset(emp.id for emp in employees),
+            window_start_utc=padded_start,
+            window_end_utc=padded_end,
+        )
         shifts_by_emp: dict[UUID, list[Shift]] = {}
-        for s in all_store_shifts:
+        for s in employee_shifts:
             if not s.is_active:
                 continue
             if principal.role == UserRole.EMPLOYEE and s.status != ShiftStatus.PUBLISHED:
@@ -260,32 +260,17 @@ class GetWeeklyScheduleUseCase:
             redact_leave_types = principal.role == UserRole.ACCOUNTANT and (
                 emp.user_id != principal.user_id or emp.employment_status not in MUTABLE_STATUSES
             )
-            emp_shifts = shifts_by_emp.get(emp.id, [])
+            eval_shifts: list[Shift] = []
+            adjacent_shifts: list[Shift] = []
+            for shift in shifts_by_emp.get(emp.id, []):
+                if shift.start_at_utc < win_end_utc and shift.end_at_utc > win_start_utc:
+                    eval_shifts.append(shift)
+                else:
+                    adjacent_shifts.append(shift)
             week_shifts = [
-                s
-                for s in emp_shifts
-                if s.start_at_utc < win_end_utc and s.end_at_utc > win_start_utc
+                s for s in eval_shifts
+                if principal.role == UserRole.EMPLOYEE or s.store_id == store.id
             ]
-            if principal.role == UserRole.EMPLOYEE:
-                eval_shifts = week_shifts
-                adjacent_shifts = [s for s in emp_shifts if s not in week_shifts]
-            else:
-                all_emp_shifts = [
-                    s
-                    for s in await self._shift_repo.list_by_employee_window(
-                        principal.tenant_id,
-                        emp.id,
-                        window_start_utc=padded_start,
-                        window_end_utc=padded_end,
-                    )
-                    if s.is_active
-                ]
-                eval_shifts = [
-                    s
-                    for s in all_emp_shifts
-                    if s.start_at_utc < win_end_utc and s.end_at_utc > win_start_utc
-                ]
-                adjacent_shifts = [s for s in all_emp_shifts if s not in eval_shifts]
             weekly_hours, alerts = evaluate_employee_week_schedule(
                 employee=emp,
                 week_start=monday,

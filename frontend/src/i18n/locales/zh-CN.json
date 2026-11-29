@@ -605,7 +605,8 @@
     "kioskPinLabel": "员工打卡 PIN（如已设置）",
     "kioskPinPlaceholder": "4–6 位数字",
     "kioskPinFormatError": "打卡 PIN 须为 4 至 6 位纯数字。",
-    "kioskPinInvalid": "员工打卡 PIN 不正确或未提供，请核对后重试。"
+    "kioskPinInvalid": "员工打卡 PIN 不正确或未提供，请核对后重试。",
+    "kioskPinThrottled": "PIN 尝试次数过多，请在 {{seconds}} 秒后重试。"
   },
   "schedule": {
     "title": "门店周排班日历",

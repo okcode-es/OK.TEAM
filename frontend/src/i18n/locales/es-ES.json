@@ -605,7 +605,8 @@
     "kioskPinLabel": "PIN de fichaje (si está configurado)",
     "kioskPinPlaceholder": "4–6 dígitos",
     "kioskPinFormatError": "El PIN debe tener entre 4 y 6 dígitos numéricos.",
-    "kioskPinInvalid": "PIN incorrecto o no proporcionado. Verifique e inténtelo de nuevo."
+    "kioskPinInvalid": "PIN incorrecto o no proporcionado. Verifique e inténtelo de nuevo.",
+    "kioskPinThrottled": "Demasiados intentos de PIN. Vuelva a intentarlo en {{seconds}} segundos."
   },
   "schedule": {
     "title": "Cuadrante semanal de turnos",

@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy import ARRAY, Uuid, and_, any_, bindparam, delete, func, or_, select
 from sqlalchemy import update as sa_update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,6 +44,7 @@ from app.domain.employees import (
     ContractType,
     Employee,
     EmploymentStatus,
+    KioskPinFailures,
     WorkScheduleType,
 )
 from app.domain.leaves import (
@@ -77,6 +78,7 @@ from app.infrastructure.models import (
     ComplianceDocumentModel,
     DocumentReceiptModel,
     EmployeeModel,
+    KioskPinFailureModel,
     LeaveEntitlementAdjustmentModel,
     LeaveEntitlementModel,
     LeaveRequestModel,
@@ -710,6 +712,54 @@ class SqlAlchemyEmployeeRepository:
         model = result.scalar_one_or_none()
         return _to_employee(model) if model is not None else None
 
+    async def lock_for_kiosk(self, tenant_id: UUID, normalized_code: str) -> Employee | None:
+        stmt = select(EmployeeModel).where(
+            EmployeeModel.tenant_id == tenant_id,
+            func.upper(EmployeeModel.employee_code) == normalized_code,
+            EmployeeModel.deleted_at.is_(None),
+        ).with_for_update().execution_options(populate_existing=True)
+        model = (await self._session.execute(stmt)).scalar_one_or_none()
+        return _to_employee(model) if model is not None else None
+
+    async def get_kiosk_pin_failures(
+        self, tenant_id: UUID, employee_id: UUID, store_id: UUID
+    ) -> KioskPinFailures | None:
+        model = await self._session.get(KioskPinFailureModel, (tenant_id, employee_id, store_id))
+        return KioskPinFailures(model.count, model.expires_at) if model else None
+
+    async def save_kiosk_pin_failures(
+        self, tenant_id: UUID, employee_id: UUID, store_id: UUID, failures: KioskPinFailures
+    ) -> None:
+        await self._session.merge(KioskPinFailureModel(
+            tenant_id=tenant_id, employee_id=employee_id, store_id=store_id,
+            count=failures.count, expires_at=failures.expires_at,
+        ))
+
+    async def clear_kiosk_pin_failures(
+        self, tenant_id: UUID, employee_id: UUID, store_id: UUID | None = None
+    ) -> None:
+        stmt = delete(KioskPinFailureModel).where(
+            KioskPinFailureModel.tenant_id == tenant_id,
+            KioskPinFailureModel.employee_id == employee_id,
+        )
+        if store_id is not None:
+            stmt = stmt.where(KioskPinFailureModel.store_id == store_id)
+        await self._session.execute(stmt)
+
+    async def get_payroll_identifiers(
+        self, tenant_id: UUID, employee_ids: frozenset[UUID]
+    ) -> dict[UUID, tuple[str | None, str | None]]:
+        if not employee_ids:
+            return {}
+        ids = bindparam("employee_ids", value=list(employee_ids), type_=ARRAY(Uuid()))
+        stmt = select(EmployeeModel.id, EmployeeModel.nie_dni_enc, EmployeeModel.naf_enc).where(
+            EmployeeModel.tenant_id == tenant_id,
+            EmployeeModel.id == any_(ids),
+            EmployeeModel.employment_status != EmploymentStatus.ANONYMIZED.value,
+        )
+        rows = await self._session.execute(stmt)
+        return {employee_id: (nie_dni, naf) for employee_id, nie_dni, naf in rows}
+
     async def exists_active_code(
         self,
         tenant_id: UUID,
@@ -901,13 +951,16 @@ class SqlAlchemyEmployeeRepository:
                 [EmploymentStatus.ACTIVE.value, EmploymentStatus.ON_LEAVE.value]
             ),
         )
-        result = await self._session.execute(stmt)
+        result = await self._session.execute(
+            stmt.with_for_update().execution_options(populate_existing=True)
+        )
         model = result.scalar_one_or_none()
         if model is None:
             return None
         model.kiosk_pin_hash = kiosk_pin_hash
         model.updated_at = updated_at
         await self._session.flush()
+        await self.clear_kiosk_pin_failures(tenant_id, employee_id)
         return _to_employee(model)
 
     async def update_avatar(
@@ -1021,6 +1074,7 @@ class SqlAlchemyEmployeeRepository:
             .values(manager_id=None, updated_at=anonymized_at)
         )
         await self._session.flush()
+        await self.clear_kiosk_pin_failures(tenant_id, employee_id)
         return _to_employee(model)
 
 
@@ -1213,11 +1267,28 @@ class SqlAlchemyShiftRepository:
         window_start_utc: datetime,
         window_end_utc: datetime,
     ) -> list[Shift]:
+        return await self.list_by_employees_window(
+            tenant_id,
+            frozenset({employee_id}),
+            window_start_utc=window_start_utc,
+            window_end_utc=window_end_utc,
+        )
+
+    async def list_by_employees_window(
+        self,
+        tenant_id: UUID,
+        employee_ids: frozenset[UUID],
+        *,
+        window_start_utc: datetime,
+        window_end_utc: datetime,
+    ) -> list[Shift]:
+        if not employee_ids:
+            return []
         stmt = (
             select(ShiftModel)
             .where(
                 ShiftModel.tenant_id == tenant_id,
-                ShiftModel.employee_id == employee_id,
+                ShiftModel.employee_id.in_(employee_ids),
                 ShiftModel.deleted_at.is_(None),
                 ShiftModel.start_at_utc < window_end_utc,
                 ShiftModel.end_at_utc > window_start_utc,

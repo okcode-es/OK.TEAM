@@ -16,6 +16,7 @@ from app.domain.employees import (
     ContractType,
     Employee,
     EmploymentStatus,
+    KioskPinFailures,
     RetentionLockError,
     WorkScheduleType,
     compute_retention_until,
@@ -56,6 +57,31 @@ TEST_PII_KEY = base64.urlsafe_b64encode(b"0123456789abcdef0123456789abcdef").dec
 class InMemoryEmployeeRepo:
     def __init__(self) -> None:
         self.employees: dict[UUID, Employee] = {}
+        self.kiosk_failures: dict[tuple[UUID, UUID, UUID], KioskPinFailures] = {}
+
+    async def lock_for_kiosk(self, tenant_id: UUID, normalized_code: str) -> Employee | None:
+        return next((
+            e for e in self.employees.values()
+            if e.tenant_id == tenant_id and e.deleted_at is None
+            and e.employee_code.upper() == normalized_code
+        ), None)
+
+    async def get_kiosk_pin_failures(
+        self, tenant_id: UUID, employee_id: UUID, store_id: UUID
+    ) -> KioskPinFailures | None:
+        return self.kiosk_failures.get((tenant_id, employee_id, store_id))
+
+    async def save_kiosk_pin_failures(
+        self, tenant_id: UUID, employee_id: UUID, store_id: UUID, failures: KioskPinFailures
+    ) -> None:
+        self.kiosk_failures[tenant_id, employee_id, store_id] = failures
+
+    async def clear_kiosk_pin_failures(
+        self, tenant_id: UUID, employee_id: UUID, store_id: UUID | None = None
+    ) -> None:
+        for key in list(self.kiosk_failures):
+            if key[:2] == (tenant_id, employee_id) and (store_id is None or key[2] == store_id):
+                del self.kiosk_failures[key]
 
     async def list_by_tenant(
         self,
@@ -91,6 +117,17 @@ class InMemoryEmployeeRepo:
         if emp is None or emp.tenant_id != tenant_id:
             return None
         return emp
+
+    async def get_payroll_identifiers(
+        self, tenant_id: UUID, employee_ids: frozenset[UUID]
+    ) -> dict[UUID, tuple[str | None, str | None]]:
+        return {
+            emp.id: (emp.nie_dni_enc, emp.naf_enc)
+            for emp in self.employees.values()
+            if emp.tenant_id == tenant_id
+            and emp.id in employee_ids
+            and emp.employment_status != EmploymentStatus.ANONYMIZED
+        }
 
     async def exists_active_code(
         self,
@@ -217,6 +254,7 @@ class InMemoryEmployeeRepo:
             kiosk_pin_hash=kiosk_pin_hash,
             updated_at=updated_at,
         )
+        await self.clear_kiosk_pin_failures(tenant_id, employee_id)
         self.employees[employee_id] = updated
         return updated
 
@@ -306,6 +344,7 @@ class InMemoryEmployeeRepo:
             updated_at=anonymized_at,
         )
         self.employees[employee_id] = wiped
+        await self.clear_kiosk_pin_failures(tenant_id, employee_id)
         for sub_id, sub in list(self.employees.items()):
             if sub.tenant_id == tenant_id and sub.manager_id == employee_id:
                 self.employees[sub_id] = replace(

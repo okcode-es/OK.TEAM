@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
@@ -172,6 +173,19 @@ def test_full_identifiers_export_for_allowed_roles(tmp_path: Path, actor: str) -
     assert all(len(r) == len(header) for r in rows)
 
 
+def test_only_full_export_fetches_identifiers_in_one_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = _setup(tmp_path)
+    repo = env["emp_repo"]
+    lookup = AsyncMock(wraps=repo.get_payroll_identifiers)
+    monkeypatch.setattr(repo, "get_payroll_identifiers", lookup)
+    assert _get(env, env["hr_id"], False).status_code == 200
+    lookup.assert_not_awaited()
+    assert _get(env, env["hr_id"], True).status_code == 200
+    lookup.assert_awaited_once_with(env["tenant_id"], frozenset({env["emp1"].id, env["evil"].id}))
+
+
 def test_masked_by_default_and_when_flag_false(tmp_path: Path) -> None:
     env = _setup(tmp_path)
     for flag in (None, False):
@@ -233,8 +247,6 @@ def test_missing_or_anonymized_employee_yields_blank_identifiers(tmp_path: Path)
     env["emp_repo"].employees[emp1.id] = replace(
         emp1,
         employment_status=EmploymentStatus.ANONYMIZED,
-        nie_dni_enc=None,
-        naf_enc=None,
     )
     evil: Employee = env["evil"]
     del env["emp_repo"].employees[evil.id]

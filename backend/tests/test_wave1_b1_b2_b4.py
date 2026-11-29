@@ -6,20 +6,23 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
-from app.domain.employees import EmploymentStatus, hash_kiosk_pin
+from app.domain.employees import EmploymentStatus, KioskPinFailures, hash_kiosk_pin
 from app.domain.leaves import LeaveRequest, LeaveStatus, LeaveType
 from app.domain.organization import Membership
 from app.domain.payroll import MonthlyClosing, MonthlyClosingStatus
+from app.domain.scheduling import ShiftStatus
 from app.domain.security import MembershipStatus, UserRole
 from app.interfaces.api.deps import (
     get_attendance_repository,
     get_employee_repository,
     get_leave_repository,
     get_membership_repository,
+    get_shift_repository,
     get_store_repository,
 )
 from tests.test_phase5e_workflows_and_reports import _build_env
@@ -360,6 +363,72 @@ def test_b2_kiosk_pin_management_and_cross_store_kiosk_clock(tmp_path: Path) -> 
     assert no_pin_out.status_code == 201
 
 
+def test_kiosk_pin_window_and_cooldown_boundaries() -> None:
+    state = KioskPinFailures.record(None, _NOW)
+    for minute in range(1, 4):
+        state = KioskPinFailures.record(state, _NOW + timedelta(minutes=minute))
+    assert state.count == 4
+    assert state.retry_after(_NOW) == 0
+    assert KioskPinFailures.record(state, _NOW + timedelta(minutes=5)).count == 1
+    fifth_at = _NOW + timedelta(minutes=4, seconds=59)
+    blocked = KioskPinFailures.record(state, fifth_at)
+    assert blocked.retry_after(fifth_at) == 60
+    assert blocked.retry_after(fifth_at + timedelta(seconds=59, milliseconds=800)) == 1
+    assert blocked.retry_after(fifth_at + timedelta(minutes=1)) == 0
+    assert KioskPinFailures.record(blocked, fifth_at + timedelta(minutes=1)).count == 1
+
+
+def test_kiosk_pin_cooldown_is_scoped_and_resettable(tmp_path: Path) -> None:
+    env = _build_env(tmp_path, now_utc=_NOW)
+    client: TestClient = env["client"]
+    headers = env["headers"](env["hr_id"])
+    employee = env["emp_bcn"]
+    pin_url = f"/api/v1/employees/{employee.id}/kiosk-pin"
+    assert client.put(pin_url, headers=headers, json={"pin": "1234"}).status_code == 200
+    repo = client.app.dependency_overrides[get_employee_repository]()
+    attendance = client.app.dependency_overrides[get_attendance_repository]()
+    key = (env["tenant_id"], employee.id, env["store_a_id"])
+    payload = {
+        "source": "kiosk", "event_type": "clock_in", "store_id": str(env["store_a_id"]),
+        "employee_code": employee.employee_code.lower(),
+    }
+    url = "/api/v1/attendance/clock"
+    for _ in range(4):
+        assert client.post(url, headers=headers, json=payload).status_code == 403
+    blocked = client.post(url, headers=headers, json={**payload, "kiosk_pin": "9999"})
+    assert blocked.status_code == 429
+    assert blocked.json()["error_code"] == "KIOSK_PIN_THROTTLED"
+    assert blocked.headers["Retry-After"] == "60"
+    snapshot = repo.kiosk_failures[key]
+    original_events = len(attendance.events)
+    correct = {**payload, "kiosk_pin": "1234"}
+    again = client.post(url, headers=headers, json={
+        **correct, "occurred_at_utc": (_NOW + timedelta(days=1)).isoformat(),
+    })
+    assert again.status_code == 429
+    assert repo.kiosk_failures[key] == snapshot
+    assert len(attendance.events) == original_events
+
+    other_employee = {**payload, "employee_code": env["emp1"].employee_code}
+    assert client.post(url, headers=headers, json=other_employee).status_code == 201
+    other_store = {**correct, "store_id": str(env["store_b_id"])}
+    assert client.post(url, headers=headers, json=other_store).status_code == 201
+    assert repo.kiosk_failures[key] == snapshot
+
+    repo.kiosk_failures[key] = replace(snapshot, expires_at=datetime.now(UTC))
+    assert client.post(url, headers=headers, json=payload).status_code == 403
+    assert repo.kiosk_failures[key].count == 1
+    # A correct PIN resets the counter even if attendance rejects a duplicate punch.
+    assert client.post(url, headers=headers, json=correct).status_code >= 400
+    assert key not in repo.kiosk_failures
+    for _ in range(5):
+        blocked = client.post(url, headers=headers, json=payload)
+    assert blocked.status_code == 429
+    assert client.put(pin_url, headers=headers, json={"pin": "1357"}).status_code == 200
+    assert key not in repo.kiosk_failures
+    assert client.post(url, headers=headers, json=correct).status_code == 403
+
+
 def test_b2_cross_store_kiosk_ledger_and_dashboard_no_truncation(tmp_path: Path) -> None:
     """P1 #1: Cross-store kiosk punch + home-store punch must not truncate in ledger/dashboard."""
     env = _build_env(tmp_path, now_utc=_NOW)
@@ -544,17 +613,44 @@ def test_b4_cross_store_shift_creation_and_rbac(tmp_path: Path) -> None:
     assert hr_cross.status_code == 201
     assert hr_cross.json()["shift"]["store_id"] == str(env["store_b_id"])
 
-    # P1 #2: Weekly schedule for store_b includes emp1's cross-store row & shift
-    week_b = client.get(
-        "/api/v1/shifts/weekly?week_start=2026-11-30&store_id=" + str(env["store_b_id"]),
-        headers=hr_h,
-    )
+    # Home-store drafts count toward HR's hours and cross-week rest checks.
+    shift_repo = client.app.dependency_overrides[get_shift_repository]()
+    visiting_id = UUID(hr_cross.json()["shift"]["id"])
+    visiting_shift = next(s for s in shift_repo.shifts if s.id == visiting_id)
+    for day, hour in [(29, 18), (30, 6)]:
+        start = datetime(2026, 11, day, hour, tzinfo=UTC)
+        shift_repo.shifts.append(
+            replace(
+                visiting_shift,
+                id=uuid4(),
+                store_id=env["store_a_id"],
+                status=ShiftStatus.DRAFT,
+                start_at_utc=start,
+                end_at_utc=start + timedelta(hours=4),
+                planned_break_minutes=0,
+            )
+        )
+
+    with patch.object(
+        shift_repo, "list_by_employees_window", wraps=shift_repo.list_by_employees_window
+    ) as batch:
+        week_b = client.get(
+            "/api/v1/shifts/weekly?week_start=2026-11-30&store_id=" + str(env["store_b_id"]),
+            headers=hr_h,
+        )
+        batch.assert_awaited_once_with(
+            env["tenant_id"], frozenset({env["emp_bcn"].id, env["emp1"].id}),
+            window_start_utc=datetime(2026, 11, 29, tzinfo=UTC),
+            window_end_utc=datetime(2026, 12, 8, tzinfo=UTC),
+        )
     assert week_b.status_code == 200
     assert week_b.json()["store_timezone"] == "Atlantic/Canary"
     emp1_rows = [r for r in week_b.json()["rows"] if r["employee_id"] == str(env["emp1"].id)]
     assert len(emp1_rows) == 1
     assert len(emp1_rows[0]["shifts"]) == 1
     assert emp1_rows[0]["shifts"][0]["store_id"] == str(env["store_b_id"])
+    assert emp1_rows[0]["weekly_net_hours"] == "11.50"
+    assert "INTER_SHIFT_REST_VIOLATION" in {a["code"] for a in emp1_rows[0]["alerts"]}
 
     # Employee querying own weekly schedule sees the published cross-store shift at store_b
     emp_week = client.get(
@@ -563,6 +659,8 @@ def test_b4_cross_store_shift_creation_and_rbac(tmp_path: Path) -> None:
     )
     assert emp_week.status_code == 200
     assert len(emp_week.json()["rows"]) == 1
+    assert len(emp_week.json()["rows"][0]["shifts"]) == 1
+    assert emp_week.json()["rows"][0]["weekly_net_hours"] == "7.50"
     assert any(
         s["store_id"] == str(env["store_b_id"]) for s in emp_week.json()["rows"][0]["shifts"]
     )

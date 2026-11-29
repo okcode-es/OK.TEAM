@@ -319,8 +319,13 @@ export function KioskPage({
       })
 
       if (res.error || !res.data) {
+        const retryAfter = res.response.headers.get('Retry-After')
         if (res.response?.status === 403) {
           setErrorMessage(t('kiosk.kioskPinInvalid'))
+        } else if (res.response.status === 429 && retryAfter) {
+          setErrorMessage(t('kiosk.kioskPinThrottled', {
+            seconds: retryAfter,
+          }))
         } else {
           setErrorMessage(extractApiError(res.error, t('errors.GENERIC')))
         }

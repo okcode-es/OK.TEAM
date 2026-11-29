@@ -2863,6 +2863,16 @@ export interface components {
             /** Pin */
             pin?: string | null;
         };
+        /** KioskPinThrottleResponse */
+        KioskPinThrottleResponse: {
+            /**
+             * Error Code
+             * @constant
+             */
+            error_code: "KIOSK_PIN_THROTTLED";
+            /** Detail */
+            detail: string;
+        };
         /** LeaveCalendarResponse */
         LeaveCalendarResponse: {
             /** Year */
@@ -5214,6 +5224,17 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Kiosk PIN retry limit reached for this employee at this store. */
+            429: {
+                headers: {
+                    /** @description Seconds until the next attempt. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskPinThrottleResponse"];
                 };
             };
         };

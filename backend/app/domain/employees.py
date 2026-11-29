@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 import re
 import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from typing import Protocol
@@ -43,6 +44,35 @@ _KIOSK_PIN_PATTERN = re.compile(r"[0-9]{4,6}", re.ASCII)
 _KIOSK_PIN_SCHEME = "pbkdf2_sha256"
 KIOSK_PIN_PBKDF2_ITERATIONS = 210_000
 KIOSK_PIN_SALT_BYTES = 16
+KIOSK_PIN_FAILURE_LIMIT = 5
+KIOSK_PIN_FAILURE_WINDOW = timedelta(minutes=5)
+KIOSK_PIN_COOLDOWN = timedelta(minutes=1)
+
+
+class KioskPinThrottledError(Exception):
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("Too many incorrect kiosk PIN attempts")
+        self.retry_after = retry_after
+
+
+@dataclass(frozen=True, slots=True)
+class KioskPinFailures:
+    count: int
+    expires_at: datetime
+
+    def retry_after(self, now: datetime) -> int:
+        if self.count < KIOSK_PIN_FAILURE_LIMIT:
+            return 0
+        return max(0, math.ceil((self.expires_at - now).total_seconds()))
+
+    @classmethod
+    def record(cls, previous: KioskPinFailures | None, now: datetime) -> KioskPinFailures:
+        if previous is None or previous.expires_at <= now:
+            return cls(1, now + KIOSK_PIN_FAILURE_WINDOW)
+        count = previous.count + 1
+        if count == KIOSK_PIN_FAILURE_LIMIT:
+            return cls(count, now + KIOSK_PIN_COOLDOWN)
+        return cls(count, previous.expires_at)
 
 
 class ContractType(StrEnum):

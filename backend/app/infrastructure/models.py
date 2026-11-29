@@ -170,6 +170,16 @@ class MembershipStoreModel(Base):
     )
 
 
+class KioskPinFailureModel(Base):
+    __tablename__ = "kiosk_pin_failures"
+
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id"), primary_key=True)
+    employee_id: Mapped[UUID] = mapped_column(ForeignKey("employees.id"), primary_key=True)
+    store_id: Mapped[UUID] = mapped_column(ForeignKey("stores.id"), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class EmployeeModel(Base):
     __tablename__ = "employees"
     __table_args__ = (

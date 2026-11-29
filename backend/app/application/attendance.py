@@ -6,7 +6,7 @@ import calendar
 import csv
 import io
 from collections import Counter, defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -40,6 +40,8 @@ from app.domain.employees import (
     Employee,
     EmploymentStatus,
     FrozenRecordError,
+    KioskPinFailures,
+    KioskPinThrottledError,
     normalize_employee_code,
     verify_kiosk_pin,
 )
@@ -322,6 +324,7 @@ class ClockAttendanceUseCase:
         employee_repo: EmployeeRepository,
         store_repo: StoreRepository,
         *,
+        commit_pin_attempt: Callable[[], Awaitable[None]],
         utc_now: Callable[[], datetime] | None = None,
         payroll_repo: PayrollClosingRepository | None = None,
         policy_repo: BreakPolicyRepository | None = None,
@@ -329,9 +332,32 @@ class ClockAttendanceUseCase:
         self._attendance_repo = attendance_repo
         self._employee_repo = employee_repo
         self._store_repo = store_repo
+        self._commit_pin_attempt = commit_pin_attempt
         self._utc_now = utc_now or (lambda: datetime.now(UTC))
         self._payroll_repo = payroll_repo
         self._policy_repo = policy_repo
+
+    async def _check_kiosk_pin(self, employee: Employee, store_id: UUID, pin: str | None) -> None:
+        key = (employee.tenant_id, employee.id, store_id)
+        previous = await self._employee_repo.get_kiosk_pin_failures(*key)
+        # Read server time after acquiring the employee lock, independently of the punch timestamp.
+        now = datetime.now(UTC)
+        if previous and (wait := previous.retry_after(now)):
+            raise KioskPinThrottledError(wait)
+        assert employee.kiosk_pin_hash is not None
+        if verify_kiosk_pin(pin, employee.kiosk_pin_hash):
+            if previous:
+                await self._employee_repo.clear_kiosk_pin_failures(*key)
+                await self._commit_pin_attempt()
+            return
+
+        failures = KioskPinFailures.record(previous, now)
+        await self._employee_repo.save_kiosk_pin_failures(*key, failures)
+        # Persist before returning a PIN error. No attendance writes have taken place.
+        await self._commit_pin_attempt()
+        if wait := failures.retry_after(now):
+            raise KioskPinThrottledError(wait)
+        raise ForbiddenScopeError("Invalid or missing kiosk PIN")
 
     async def execute(
         self,
@@ -385,15 +411,7 @@ class ClockAttendanceUseCase:
                 raise EntityNotFoundError("Kiosk store not found or inactive")
 
             normalized_code = normalize_employee_code(command.employee_code)
-            tenant_employees = await self._employee_repo.list_by_tenant(principal.tenant_id)
-            matched = next(
-                (
-                    emp
-                    for emp in tenant_employees
-                    if emp.employee_code.upper() == normalized_code and emp.deleted_at is None
-                ),
-                None,
-            )
+            matched = await self._employee_repo.lock_for_kiosk(principal.tenant_id, normalized_code)
             if matched is None:
                 raise EntityNotFoundError(f"Employee '{normalized_code}' was not found")
             if matched.employment_status not in CLOCKABLE_STATUSES:
@@ -401,11 +419,8 @@ class ClockAttendanceUseCase:
                     f"Employee with status '{matched.employment_status.value}' "
                     "cannot clock attendance"
                 )
-            if matched.kiosk_pin_hash is not None and not verify_kiosk_pin(
-                command.kiosk_pin, matched.kiosk_pin_hash
-            ):
-                # 403 (not 401) so the SPA does not treat a wrong PIN as an expired session.
-                raise ForbiddenScopeError("Invalid or missing kiosk PIN")
+            if matched.kiosk_pin_hash is not None:
+                await self._check_kiosk_pin(matched, command.store_id, command.kiosk_pin)
             employee = matched
             target_store_id = command.store_id
         else:

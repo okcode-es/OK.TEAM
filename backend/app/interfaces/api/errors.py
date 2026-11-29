@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.domain.employees import FrozenRecordError, RetentionLockError
+from app.domain.employees import FrozenRecordError, KioskPinThrottledError, RetentionLockError
 from app.domain.organization import (
     ConflictError,
     EntityNotFoundError,
@@ -155,6 +155,17 @@ def _classify_conflict_error(message: str) -> str:
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    @app.exception_handler(KioskPinThrottledError)
+    async def _handle_kiosk_pin_throttled(
+        _request: Request, exc: KioskPinThrottledError
+    ) -> JSONResponse:
+        return _error_response(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "KIOSK_PIN_THROTTLED",
+            str(exc),
+            headers={"Retry-After": str(exc.retry_after)},
+        )
+
     @app.exception_handler(TokenVerificationError)
     async def _handle_token_error(
         _request: Request,

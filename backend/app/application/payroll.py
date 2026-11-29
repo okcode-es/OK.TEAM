@@ -800,35 +800,34 @@ class ExportGestoriaPayrollCsvUseCase:
     async def _decrypt_identifiers(
         self,
         principal: AuthenticatedPrincipal,
-        employee_ids: list[UUID],
+        employee_ids: frozenset[UUID],
     ) -> dict[UUID, tuple[str, str]]:
         """Return {employee_id: (nie_dni, naf)}; empty strings when erased/missing."""
         if self._employee_repo is None or self._pii_cipher is None:
             raise RuntimeError("Full identifier export requires employee repository and PII cipher")
         result: dict[UUID, tuple[str, str]] = {}
-        for employee_id in dict.fromkeys(employee_ids):
-            emp = await self._employee_repo.get_by_id(principal.tenant_id, employee_id)
-            if emp is None or emp.employment_status == EmploymentStatus.ANONYMIZED:
-                result[employee_id] = ("", "")
-                continue
+        encrypted = await self._employee_repo.get_payroll_identifiers(
+            principal.tenant_id, employee_ids
+        )
+        for employee_id, (nie_dni_enc, naf_enc) in encrypted.items():
             nie_dni = (
                 self._pii_cipher.decrypt(
-                    emp.nie_dni_enc,
+                    nie_dni_enc,
                     tenant_id=principal.tenant_id,
-                    employee_id=emp.id,
+                    employee_id=employee_id,
                     field_name="nie_dni",
                 )
-                if emp.nie_dni_enc
+                if nie_dni_enc
                 else ""
             )
             naf = (
                 self._pii_cipher.decrypt(
-                    emp.naf_enc,
+                    naf_enc,
                     tenant_id=principal.tenant_id,
-                    employee_id=emp.id,
+                    employee_id=employee_id,
                     field_name="naf",
                 )
-                if emp.naf_enc
+                if naf_enc
                 else ""
             )
             result[employee_id] = (nie_dni, naf)
@@ -878,7 +877,9 @@ class ExportGestoriaPayrollCsvUseCase:
 
         full_ids: dict[UUID, tuple[str, str]] = {}
         if include_full_identifiers:
-            full_ids = await self._decrypt_identifiers(principal, [it.employee_id for it in items])
+            full_ids = await self._decrypt_identifiers(
+                principal, frozenset(it.employee_id for it in items)
+            )
 
         buffer = io.StringIO()
         buffer.write("\ufeff")

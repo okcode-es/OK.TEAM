@@ -117,12 +117,27 @@ class InMemoryShiftRepo:
         window_start_utc: datetime,
         window_end_utc: datetime,
     ) -> list[Shift]:
+        return await self.list_by_employees_window(
+            tenant_id,
+            frozenset({employee_id}),
+            window_start_utc=window_start_utc,
+            window_end_utc=window_end_utc,
+        )
+
+    async def list_by_employees_window(
+        self,
+        tenant_id: UUID,
+        employee_ids: frozenset[UUID],
+        *,
+        window_start_utc: datetime,
+        window_end_utc: datetime,
+    ) -> list[Shift]:
         return sorted(
             [
                 s
                 for s in self.shifts
                 if s.tenant_id == tenant_id
-                and s.employee_id == employee_id
+                and s.employee_id in employee_ids
                 and s.deleted_at is None
                 and s.start_at_utc < window_end_utc
                 and s.end_at_utc > window_start_utc

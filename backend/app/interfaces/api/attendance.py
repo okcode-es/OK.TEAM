@@ -76,6 +76,11 @@ from app.interfaces.api.deps import (
 router = APIRouter(prefix="/attendance", tags=["attendance"])
 
 
+class KioskPinThrottleResponse(BaseModel):
+    error_code: Literal["KIOSK_PIN_THROTTLED"]
+    detail: str
+
+
 class ClockAttendanceRequest(BaseModel):
     event_type: AttendanceEventType
     source: AttendanceSource = AttendanceSource.WEB
@@ -377,6 +382,18 @@ def _to_ledger_item_response(
     response_model=ClockAttendanceResponse,
     status_code=status.HTTP_201_CREATED,
     operation_id="clockAttendance",
+    responses={
+        429: {
+            "model": KioskPinThrottleResponse,
+            "description": "Kiosk PIN retry limit reached for this employee at this store.",
+            "headers": {
+                "Retry-After": {
+                    "description": "Seconds until the next attempt.",
+                    "schema": {"type": "integer", "minimum": 1},
+                },
+            },
+        },
+    },
 )
 async def clock_attendance(
     payload: ClockAttendanceRequest,
@@ -393,6 +410,7 @@ async def clock_attendance(
         attendance_repo,
         employee_repo,
         store_repo,
+        commit_pin_attempt=commit,
         utc_now=lambda: now_utc,
         payroll_repo=payroll_repo,
         policy_repo=policy_repo,

@@ -19,6 +19,7 @@ from app.domain.employees import (
     ContractType,
     Employee,
     EmploymentStatus,
+    KioskPinFailures,
     WorkScheduleType,
 )
 from app.domain.leaves import (
@@ -162,6 +163,22 @@ class MembershipRepository(Protocol):
 
 
 class EmployeeRepository(Protocol):
+    async def lock_for_kiosk(self, tenant_id: UUID, normalized_code: str) -> Employee | None:
+        """Lock the current employee and serialize PIN checks and credential changes."""
+        ...
+
+    async def get_kiosk_pin_failures(
+        self, tenant_id: UUID, employee_id: UUID, store_id: UUID
+    ) -> KioskPinFailures | None: ...
+
+    async def save_kiosk_pin_failures(
+        self, tenant_id: UUID, employee_id: UUID, store_id: UUID, failures: KioskPinFailures
+    ) -> None: ...
+
+    async def clear_kiosk_pin_failures(
+        self, tenant_id: UUID, employee_id: UUID, store_id: UUID | None = None
+    ) -> None: ...
+
     async def list_by_tenant(
         self,
         tenant_id: UUID,
@@ -175,6 +192,12 @@ class EmployeeRepository(Protocol):
     ) -> list[Employee]: ...
 
     async def get_by_id(self, tenant_id: UUID, employee_id: UUID) -> Employee | None: ...
+
+    async def get_payroll_identifiers(
+        self, tenant_id: UUID, employee_ids: frozenset[UUID]
+    ) -> dict[UUID, tuple[str | None, str | None]]:
+        """Return encrypted NIE/DNI and NAF for the requested non-anonymized employees."""
+        ...
 
     async def exists_active_code(
         self,
@@ -316,6 +339,15 @@ class ShiftRepository(Protocol):
         self,
         tenant_id: UUID,
         employee_id: UUID,
+        *,
+        window_start_utc: datetime,
+        window_end_utc: datetime,
+    ) -> list[Shift]: ...
+
+    async def list_by_employees_window(
+        self,
+        tenant_id: UUID,
+        employee_ids: frozenset[UUID],
         *,
         window_start_utc: datetime,
         window_end_utc: datetime,
