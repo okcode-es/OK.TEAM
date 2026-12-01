@@ -12,7 +12,9 @@ import {
   HelpCircle,
   Home,
   IdCard,
+  Laptop,
   LogOut,
+  MapPin,
   Megaphone,
   Menu,
   Pause,
@@ -94,6 +96,8 @@ export function AppShell({
     employee,
     clockState,
     clockBusy,
+    workMode,
+    setWorkMode,
     liveWorkedSeconds,
     performClockAction,
   } = useClockState()
@@ -200,9 +204,27 @@ export function AppShell({
   const clockStatus = clockState?.status ?? 'not_clocked_in'
   const isWorking = clockStatus === 'working' || clockStatus === 'remote'
   const isOnBreak = clockStatus === 'on_break'
+  const isClockedOut = !isWorking && !isOnBreak
+  const isRemoteMode =
+    clockStatus === 'remote' || (isClockedOut && workMode === 'remote')
   const showSidebarMiniClock =
     hasEmployeeProfile && clockState && activeTenant?.role !== 'accountant'
   const formattedLiveClock = formatClockHhMmSs(liveWorkedSeconds)
+  const workModeToggleTitle = isClockedOut
+    ? isRemoteMode
+      ? t('clock.workModeToggle.remoteSwitchHint')
+      : t('clock.workModeToggle.onsiteSwitchHint')
+    : isRemoteMode
+      ? t('clock.workModeToggle.remoteLockedHint')
+      : t('clock.workModeToggle.onsiteLockedHint')
+  const workModeShortLabel = isRemoteMode
+    ? t('clock.workMode.remote')
+    : t('clock.workMode.onsite')
+
+  const handleToggleWorkMode = () => {
+    if (!isClockedOut || clockBusy) return
+    setWorkMode(workMode === 'onsite' ? 'remote' : 'onsite')
+  }
   const quickClockActionLabel = isWorking
     ? t('clock.actions.pause')
     : isOnBreak
@@ -413,7 +435,7 @@ export function AppShell({
             <div
               role="dialog"
               aria-label={isEs ? 'Ayuda y cumplimiento' : '帮助与合规提示'}
-              className="absolute bottom-14 left-2.5 z-50 w-64 rounded-xl border border-slate-200/75 bg-white p-3.5 text-slate-800 shadow-md"
+              className="absolute bottom-14 left-2.5 z-50 w-64 rounded-2xl border border-slate-200/55 bg-white p-4 text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
             >
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-900">
@@ -476,25 +498,46 @@ export function AppShell({
                 />
               </button>
               {showSidebarMiniClock && (
-                <button
-                  type="button"
-                  disabled={clockBusy}
-                  onClick={handleSidebarQuickClock}
-                  aria-label={`${quickClockActionLabel} (${formattedLiveClock})`}
-                  title={`${formattedLiveClock} · ${quickClockActionLabel}`}
-                  className={cn(
-                    'flex h-8 w-8 items-center justify-center rounded-lg text-white transition-colors disabled:opacity-50',
-                    isWorking
-                      ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
-                      : 'bg-[#2563EB] hover:bg-blue-500',
-                  )}
-                >
-                  {isWorking ? (
-                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={clockBusy}
+                    onClick={handleSidebarQuickClock}
+                    aria-label={`${quickClockActionLabel} (${formattedLiveClock})`}
+                    title={`${formattedLiveClock} · ${quickClockActionLabel}`}
+                    className={cn(
+                      'flex h-8 w-8 items-center justify-center rounded-lg text-white transition-colors disabled:opacity-50',
+                      isWorking
+                        ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                        : 'bg-[#2563EB] hover:bg-blue-500',
+                    )}
+                  >
+                    {isWorking ? (
+                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={clockBusy || !isClockedOut}
+                    onClick={handleToggleWorkMode}
+                    aria-label={workModeToggleTitle}
+                    title={workModeToggleTitle}
+                    className={cn(
+                      'flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none disabled:cursor-default disabled:opacity-60',
+                      isRemoteMode
+                        ? 'bg-sky-500/20 text-sky-300 hover:bg-sky-500/30'
+                        : 'text-slate-400 hover:bg-slate-900 hover:text-white',
+                    )}
+                  >
+                    {isRemoteMode ? (
+                      <Laptop className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -535,7 +578,7 @@ export function AppShell({
               </div>
 
               {showSidebarMiniClock && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/95 px-2.5 py-2">
+                <div className="flex items-center justify-between gap-1.5 rounded-xl border border-slate-800 bg-slate-900/95 px-2 py-2">
                   <button
                     type="button"
                     disabled={clockBusy}
@@ -556,7 +599,7 @@ export function AppShell({
                     )}
                   </button>
 
-                  <div className="flex min-w-0 items-center gap-1.5">
+                  <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5">
                     <span
                       className={cn(
                         'h-1.5 w-1.5 shrink-0 rounded-full',
@@ -570,6 +613,34 @@ export function AppShell({
                     />
                     <span className="font-mono text-xs font-semibold tracking-wider text-white tabular-nums">
                       {formattedLiveClock}
+                    </span>
+                  </div>
+
+                  <div className="group relative shrink-0">
+                    <button
+                      type="button"
+                      disabled={clockBusy || !isClockedOut}
+                      onClick={handleToggleWorkMode}
+                      aria-label={workModeToggleTitle}
+                      title={workModeToggleTitle}
+                      className={cn(
+                        'flex h-7 w-7 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none disabled:cursor-default disabled:opacity-65',
+                        isRemoteMode
+                          ? 'bg-sky-500/20 text-sky-300 hover:bg-sky-500/30'
+                          : 'text-slate-300 hover:bg-slate-800 hover:text-white',
+                      )}
+                    >
+                      {isRemoteMode ? (
+                        <Laptop className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-0 bottom-full mb-1.5 hidden rounded-md bg-slate-800 px-2 py-1 text-[10px] font-medium whitespace-nowrap text-slate-100 shadow-sm group-hover:block group-focus-within:block"
+                    >
+                      {workModeShortLabel}
                     </span>
                   </div>
 
@@ -616,7 +687,7 @@ export function AppShell({
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-800 bg-[#0B1120] px-4 text-white lg:border-slate-200 lg:bg-white lg:px-6 lg:text-slate-900">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-800 bg-[#0B1120] px-4 text-white lg:border-slate-200/65 lg:bg-white lg:px-8 lg:text-slate-900">
           <div className="flex min-w-0 items-center gap-2">
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild>
@@ -708,7 +779,7 @@ export function AppShell({
           <QuickClockBar onOpenProfile={() => onNavigate('profile')} />
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-36 sm:p-6 lg:pb-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 pb-36 lg:px-8 lg:py-6 lg:pb-8">
           {children}
         </main>
       </div>

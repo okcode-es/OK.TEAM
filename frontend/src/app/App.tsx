@@ -48,8 +48,8 @@ function ProfileRouteView({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200/75 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-slate-200/55 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
         <div className="text-base font-semibold text-slate-900">
           {profile?.email ?? ''}
         </div>

@@ -228,7 +228,7 @@ export function ProfileAttendanceTab({ employee }: ProfileAttendanceTabProps) {
       </Card>
 
       {/* Top Week Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/75 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/55 bg-white px-5 py-3.5 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
         <div className="flex items-center gap-2">
           <Button
             type="button"
@@ -366,29 +366,29 @@ export function ProfileAttendanceTab({ employee }: ProfileAttendanceTabProps) {
 
       {/* Daily Breakdown Table (Mon-Sun) */}
       {loading ? (
-        <Skeleton className="h-64 w-full rounded-xl" />
+        <Skeleton className="h-64 w-full rounded-2xl" />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200/75 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="overflow-hidden rounded-2xl border border-slate-200/55 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader className="bg-slate-50/80">
-                <TableRow className="border-slate-200">
-                  <TableHead className="px-4 text-xs font-semibold text-slate-600">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>
                     {isEs ? 'Fecha' : '日期'}
                   </TableHead>
-                  <TableHead className="px-4 text-xs font-semibold text-slate-600">
+                  <TableHead>
                     {isEs ? 'Entrada / Salida' : '起止时间'}
                   </TableHead>
-                  <TableHead className="px-4 text-xs font-semibold text-slate-600">
+                  <TableHead>
                     {isEs ? 'Registrado / Plan' : '已录 / 应录工时'}
                   </TableHead>
-                  <TableHead className="min-w-36 px-4 text-xs font-semibold text-slate-600">
+                  <TableHead className="min-w-36">
                     {isEs ? 'Progreso' : '进度'}
                   </TableHead>
-                  <TableHead className="px-4 text-xs font-semibold text-slate-600">
+                  <TableHead>
                     {isEs ? 'Descanso' : '休息时长'}
                   </TableHead>
-                  <TableHead className="px-4 text-xs font-semibold text-slate-600">
+                  <TableHead>
                     {isEs ? 'Estado' : '审批状态'}
                   </TableHead>
                 </TableRow>

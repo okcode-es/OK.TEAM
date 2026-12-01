@@ -1069,18 +1069,18 @@ export function AttendancePage({
   )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {!embedded && (
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             {isEs ? 'Gestión del tiempo' : '时间管理'}
           </h1>
-          <p className="text-sm text-slate-600">{t('attendance.subtitle')}</p>
+          <p className="text-sm leading-relaxed text-slate-600">{t('attendance.subtitle')}</p>
         </div>
       )}
 
       {/* Date & View Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/75 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/55 bg-white px-5 py-3.5 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
@@ -1280,11 +1280,11 @@ export function AttendancePage({
       )}
 
       {/* Side-by-Side Dual Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Left Card: Recorded Hours */}
-        <section className="rounded-xl border border-slate-200/75 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <section className="rounded-2xl border border-slate-200/55 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-slate-900">
               {t('attendance.redesign.recordedHoursTitle')}
             </h2>
             <button
@@ -1320,10 +1320,10 @@ export function AttendancePage({
         </section>
 
         {/* Right Card: Standard Schedule */}
-        <section className="rounded-xl border border-slate-200/75 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <section className="rounded-2xl border border-slate-200/55 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-baseline gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-slate-900">
                 {t('attendance.redesign.workScheduleTitle')}
               </h2>
               <span className="text-xs font-medium text-slate-600 tabular-nums">
@@ -1366,8 +1366,8 @@ export function AttendancePage({
       </div>
 
       {/* High-Density Daily Attendance Table */}
-      <section className="overflow-hidden rounded-xl border border-slate-200/75 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+      <section className="overflow-hidden rounded-2xl border border-slate-200/55 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
           <span className="text-xs text-slate-600 tabular-nums">
             {t('attendance.redesign.periodDayCount', {
               count: calendarDays.length,

@@ -685,17 +685,17 @@ export function PayrollPage({ onNavigate }: PayrollPageProps) {
   })
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-6">
       {/* Header */}
       <div className="space-y-1">
-        <h1 className="text-lg font-semibold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
           {t('payroll.title')}
         </h1>
-        <p className="text-sm text-slate-600">{t('payroll.subtitle')}</p>
+        <p className="text-sm leading-relaxed text-slate-600">{t('payroll.subtitle')}</p>
       </div>
 
       {/* Compact Top Toolbar */}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/55 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Select
             value={selectedStoreId}

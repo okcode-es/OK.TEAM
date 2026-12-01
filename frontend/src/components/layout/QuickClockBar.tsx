@@ -1,19 +1,11 @@
-import { Globe, Pause, Play, Square, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, LogOut, UserRound, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { WorkMode } from '@/api/types'
 import { UserAvatar } from '@/components/common/UserAvatar'
-import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useClockState } from '@/features/clock/ClockStateContext'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n'
-import { formatDurationHhMm } from '@/lib/spain'
+import { cn } from '@/lib/utils'
 
 interface QuickClockBarProps {
   onOpenProfile?: () => void
@@ -21,39 +13,45 @@ interface QuickClockBarProps {
 
 export function QuickClockBar({ onOpenProfile }: QuickClockBarProps) {
   const { t, i18n } = useTranslation()
-  const { activeTenant } = useAuth()
-  const {
-    hasEmployeeProfile,
-    employee,
-    clockState,
-    clockBusy,
-    error: clockError,
-    clearError,
-    workMode,
-    setWorkMode,
-    liveWorkedMinutes,
-    performClockAction,
-  } = useClockState()
+  const { activeTenant, signOut } = useAuth()
+  const { employee, error: clockError, clearError } = useClockState()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement | null>(null)
 
   const activeLocale = (i18n.language as SupportedLocale) || 'zh-CN'
-  const status = clockState?.status ?? 'not_clocked_in'
-  const isWorking = status === 'working' || status === 'remote'
-  const isOnBreak = status === 'on_break'
-  const isClockedOut = !isWorking && !isOnBreak
-  const targetMinutes = clockState?.target_daily_minutes ?? 480
   const displayName =
     employee?.preferred_name ||
     employee?.full_name ||
     activeTenant?.display_name ||
     ''
 
+  useEffect(() => {
+    if (!menuOpen) return
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [menuOpen])
+
   return (
-    <div className="relative flex shrink-0 items-center gap-2">
+    <div className="relative flex shrink-0 items-center gap-3">
       {clockError && (
         <div
           role="alert"
           aria-live="polite"
-          className="fixed top-14 right-4 z-50 flex max-w-sm items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 shadow-sm"
+          className="fixed top-14 right-4 z-50 flex max-w-sm items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 shadow-sm"
         >
           <span className="flex-1">{clockError}</span>
           <button
@@ -66,151 +64,105 @@ export function QuickClockBar({ onOpenProfile }: QuickClockBarProps) {
           </button>
         </div>
       )}
-      {/* Desktop Quick Clock Controls */}
-      {hasEmployeeProfile && clockState && (
-        <div className="hidden items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 lg:flex">
-          <span className="text-xs font-medium text-slate-700 tabular-nums">
-            {formatDurationHhMm(liveWorkedMinutes)} /{' '}
-            {formatDurationHhMm(targetMinutes)}
-          </span>
 
-          {isClockedOut && (
-            <>
-              <Select
-                value={workMode}
-                onValueChange={(v) => setWorkMode(v as WorkMode)}
-                disabled={clockBusy}
-              >
-                <SelectTrigger
-                  className="h-7 min-w-24 border-slate-200 bg-white px-2 text-xs"
-                  aria-label={t('clock.workModeLabel')}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="onsite">
-                    {t('clock.workMode.onsite')}
-                  </SelectItem>
-                  <SelectItem value="remote">
-                    {t('clock.workMode.remote')}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              <Button
-                type="button"
-                size="sm"
-                disabled={clockBusy}
-                onClick={() => void performClockAction('clock_in')}
-                className="h-7 bg-[#2563EB] px-3 text-xs text-white hover:bg-blue-700"
-              >
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('clock.actions.clockIn')}
-              </Button>
-            </>
-          )}
-
-          {isWorking && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={clockBusy}
-                onClick={() => void performClockAction('break_start')}
-                className="h-7 border-amber-200 bg-amber-50 px-2.5 text-xs text-amber-800 hover:bg-amber-100"
-              >
-                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('clock.actions.pause')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={clockBusy}
-                onClick={() => void performClockAction('clock_out')}
-                className="h-7 border-rose-200 bg-rose-50 px-2.5 text-xs text-rose-700 hover:bg-rose-100"
-              >
-                <Square className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('clock.actions.clockOut')}
-              </Button>
-            </>
-          )}
-
-          {isOnBreak && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={clockBusy}
-                onClick={() => void performClockAction('break_end')}
-                className="h-7 border-amber-200 bg-amber-50 px-2.5 text-xs text-amber-800 hover:bg-amber-100"
-              >
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('clock.actions.resume')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={clockBusy}
-                onClick={() => void performClockAction('clock_out')}
-                className="h-7 border-rose-200 bg-rose-50 px-2.5 text-xs text-rose-700 hover:bg-rose-100"
-              >
-                <Square className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('clock.actions.clockOut')}
-              </Button>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* Compact Language Switcher */}
+      {/* Low-Key Segmented Language Switcher */}
       <div
-        className="flex shrink-0 items-center gap-0.5 rounded-md border border-slate-700 bg-slate-900 p-0.5 lg:border-slate-200 lg:bg-white"
+        className="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-slate-900 p-0.5 lg:border lg:border-slate-200/80 lg:bg-slate-100/90"
         role="group"
         aria-label={t('locale.label')}
       >
-        <Globe
-          className="mx-1 hidden h-3.5 w-3.5 text-slate-400 sm:block"
-          aria-hidden="true"
-        />
-        {SUPPORTED_LOCALES.map((locale) => (
-          <Button
-            key={locale}
-            type="button"
-            size="sm"
-            variant={activeLocale === locale ? 'default' : 'ghost'}
-            aria-pressed={activeLocale === locale}
-            onClick={() => void i18n.changeLanguage(locale)}
-            className={
-              activeLocale === locale
-                ? 'h-6 bg-[#2563EB] px-2 text-xs text-white hover:bg-blue-700'
-                : 'h-6 px-2 text-xs text-slate-300 hover:bg-slate-800 hover:text-white lg:text-slate-600 lg:hover:bg-slate-100 lg:hover:text-slate-900'
-            }
-          >
-            {locale === 'zh-CN' ? '中文' : 'ES'}
-          </Button>
-        ))}
+        {SUPPORTED_LOCALES.map((locale) => {
+          const isActive = activeLocale === locale
+          return (
+            <button
+              key={locale}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => void i18n.changeLanguage(locale)}
+              className={cn(
+                'h-7 rounded-md px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
+                isActive
+                  ? 'bg-slate-700 font-semibold text-white lg:bg-white lg:text-slate-900 lg:shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
+                  : 'font-medium text-slate-400 hover:text-slate-200 lg:text-slate-500 lg:hover:text-slate-800',
+              )}
+            >
+              {locale === 'zh-CN' ? '中文' : 'ES'}
+            </button>
+          )
+        })}
       </div>
 
-      {/* User Avatar */}
-      <div className="hidden items-center gap-2 pl-1 lg:flex">
+      {/* User Avatar Menu */}
+      <div ref={menuRef} className="relative hidden lg:block">
         <button
           type="button"
-          onClick={onOpenProfile}
-          className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          aria-label={t('nav.userMenuLabel')}
           title={displayName}
+          className="flex items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
         >
           <UserAvatar
             avatarUrl={employee?.avatar_url}
             name={displayName}
             size="sm"
           />
-          <span className="max-w-28 truncate text-xs font-medium text-slate-700">
+          <span className="max-w-36 truncate text-xs font-medium text-slate-700">
             {displayName}
           </span>
+          <ChevronDown
+            className={cn(
+              'h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform',
+              menuOpen && 'rotate-180',
+            )}
+            aria-hidden="true"
+          />
         </button>
+
+        {menuOpen && (
+          <div
+            role="menu"
+            className="absolute top-full right-0 z-40 mt-2 w-52 rounded-2xl border border-slate-200/75 bg-white p-1.5 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
+          >
+            <div className="border-b border-slate-100 px-3 py-2">
+              <div className="truncate text-xs font-semibold text-slate-900">
+                {displayName}
+              </div>
+              {activeTenant && (
+                <div className="truncate text-[11px] text-slate-500">
+                  {t(`roles.${activeTenant.role}`)}
+                </div>
+              )}
+            </div>
+            <div className="mt-1 space-y-0.5">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  onOpenProfile?.()
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:bg-slate-50 focus-visible:outline-none"
+              >
+                <UserRound className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <span>{t('nav.myProfile')}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  void signOut()
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 focus-visible:bg-rose-50 focus-visible:outline-none"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('nav.signOut')}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

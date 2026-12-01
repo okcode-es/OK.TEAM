@@ -202,18 +202,18 @@ export function ReportsPage() {
   ]
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Header */}
       <div className="space-y-1">
-        <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-slate-900">
+        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-slate-900">
           <BarChart3 className="h-5 w-5 text-[#2563EB]" aria-hidden="true" />
           {t('reports.title')}
         </h1>
-        <p className="text-sm text-slate-600">{t('reports.subtitle')}</p>
+        <p className="text-sm leading-relaxed text-slate-600">{t('reports.subtitle')}</p>
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200/75 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200/55 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] sm:grid-cols-2 lg:grid-cols-5">
         <div className="space-y-1">
           <Label htmlFor="rep-from" className="text-xs text-slate-500">
             {t('reports.filters.fromDate')}

@@ -213,9 +213,9 @@ export function WorkRingClockCard() {
         }
 
   return (
-    <Card className="gap-4 py-5">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 px-5 pb-0">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+    <Card className="gap-5 py-6">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 px-6 pb-0">
+        <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
           <Clock className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />
           <span>{isEs ? 'Registro de jornada' : '今日工时打卡'}</span>
         </CardTitle>
@@ -224,7 +224,7 @@ export function WorkRingClockCard() {
         </Badge>
       </CardHeader>
 
-      <CardContent className="space-y-4 px-5">
+      <CardContent className="space-y-4 px-6">
         {clockError && (
           <div
             role="alert"

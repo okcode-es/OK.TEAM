@@ -1,6 +1,47 @@
-# okTeam handoff — P2 retail operations
+# okTeam handoff — topbar/dashboard/avatar polish & weekly roster reads
 
-## Changes in this commit
+## Targeted UI De-AI Polish & Style Unification (2026-12-01)
+
+- **Topbar & Sidebar Clock Consolidation** (`frontend/src/components/layout/QuickClockBar.tsx`, `frontend/src/components/layout/AppShell.tsx`):
+  - Removed duplicate desktop clock controls from the global topbar, leaving a low-key gray segmented language switcher (`中文` / `ES`) and a user avatar dropdown menu (Profile 360° + Sign Out, `Escape` & outside-click dismissal).
+  - Retained the left sidebar bottom dark mini clock bar as the single global quick-clock entry and added an onsite/remote (`MapPin` / `Laptop`) toggle icon with hover tooltip (interactive when clocked out, read-only indicator during an active shift).
+- **Minimalist `Who's in` & Compact Top Filters** (`frontend/src/features/dashboard/DashboardPage.tsx`):
+  - Replaced colored outline pills and standalone `0` counts with a minimalist 2-line `divide-y divide-slate-100` list (`w-8 h-8 rounded-full bg-slate-50` + 8px semantic dots, bold status title + muted count `1 人`/`无人`/`1 empleado`/`Nadie`, and right-side stacked avatars only when `count > 0`).
+  - Removed the bulky middle white employee-search bar and moved compact Store & Department filters inline to the right of the greeting header alongside the Admin/Employee view switcher.
+- **Unified `HolidayListCard` & Zero English Alert Leaks** (`frontend/src/features/dashboard/HolidayListCard.tsx`, `frontend/src/features/dashboard/notificationTranslator.ts`, `frontend/src/i18n/locales/{zh-CN,es-ES}.json`):
+  - Extracted `HolidayListCard` shared by both Admin and Employee dashboards (solid cobalt blue `DateBadge` for the nearest upcoming holiday, soft gray `DateBadge` for the rest, right-side `tabular-nums` countdown pills), removing the employee view's 2×2 gray-bordered list.
+  - Translated all 7 Spanish statutory labor-law warning messages + attendance corrections into bilingual `zh-CN` / `es-ES` i18n with safe fallback (1122/1122 keys in parity).
+- **Site-Wide Avatar Placeholder Rule** (`frontend/src/components/common/UserAvatar.tsx`):
+  - CJK names now display only the single surname character (`林小红` → `林`); pure Latin names display first + last initials (`Carlos Manager` → `CM`).
+- **Protected Pages**: `Organización` (`EmployeesPage.tsx`) and `Perfil público` (`EmployeeProfilePage.tsx`) were left completely untouched.
+- **Verification**: `.\scripts\quality-gate.ps1 -Scope frontend` (`tsc --noEmit` + `eslint` 0 errors), Docker `okteam-frontend` production build, and Chrome DevTools 1440×900 inspection of Admin Dashboard (`es-ES`) and Employee Dashboard (`zh-CN`) passed with 0 overflow, 0 clipping, and 0 console errors.
+
+## Global UI "Enterprise Breathing Room" upgrade (2026-12-01)
+
+- Updated `.ai/skills/okteam-ui-craft/SKILL.md` (v2.1), `frontend/src/index.css`, and `frontend/src/components/layout/AppShell.tsx` (`max-w-[1440px] mx-auto px-4 py-4 pb-36 lg:px-8 lg:py-6 lg:pb-8`) while preserving the okTeam light enterprise palette (`#0B1120` sidebar, `#F3F5F9` canvas, white cards, `#2563EB` cobalt blue).
+- Upgraded shared primitives in `frontend/src/components/ui/` and `EmptyState.tsx`:
+  - `card.tsx`: `rounded-2xl border-slate-200/55 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)]`, `CardTitle` `text-base font-semibold`, `CardDescription` `text-xs font-medium text-slate-500`.
+  - `table.tsx`: `TableHeader` `h-11 text-xs font-medium text-slate-500`, `TableBody` `[&_tr]:h-14`, `TableCell` `px-3 py-3.5 first:pl-5 last:pr-5`, zero vertical borders, `border-b border-slate-100`, `hover:bg-slate-50/80`, keyboard-scrollable `tabIndex={0}` wrapper.
+  - `sheet.tsx` & `alert-dialog.tsx`: `bg-slate-950/25 backdrop-blur-[2px]` overlay, `p-6` header/footer spacing, `border-t border-slate-100` footer divider, `rounded-2xl` dialog surface.
+  - `input.tsx`, `select.tsx`, `button.tsx`, `label.tsx`: `rounded-lg`, `h-10` standard height, soft `focus-visible:ring-4 focus-visible:ring-blue-600/10` focus rings.
+- Cleaned legacy hardcoded tight/harsh card, table, and heading overrides across core feature pages (`DashboardPage`, `WorkRingClockCard`, `EmployeesPage`, `EmployeeProfilePage`, `ProfileAttendanceTab`, `ProfileDocumentsTab`, `AttendancePage`, `LeavesPage`, `TeamCalendarGantt`, `DocumentsPage`, `AnnouncementsPage`, `MembersPage`, `StoresPage`, `OrganizationSettingsPage`, `PayrollPage`, `ReportsPage`, `SchedulePage`, `KioskPage`, `App`, `MobileAppsHub`) with zero business logic, state, or API modifications.
+- Verified via `.\scripts\quality-gate.ps1 -Scope frontend` (`tsc --noEmit` + `eslint` 0 errors), Docker `okteam-frontend` production build, and Chrome DevTools 1440×900 3-page inspection (`Dashboard`, `Organización` employee table + create drawer, `Empleado 360°` profile edit view) in `es-ES` and `zh-CN` (1 polish round to eliminate 7th-column table scroll clipping at 1440px).
+
+## Scoped leave query and XLSX dependency
+
+- Weekly scheduling now passes the final roster IDs and the store's Monday–Sunday dates to `LeaveRepository.list_approved_overlapping`. The SQL adapter filters by tenant, roster membership, approval, soft deletion and inclusive date overlap. An empty roster skips the SQL read. The employee self-view uses the same query with a single ID.
+- `backend/tests/test_weekly_leave_query.py` runs the repository query against in-memory SQLite. The weekly HTTP tests also assert the roster IDs, date bounds and single batch call in both store and self views.
+- Employee template download and bulk import receive the domain `XlsxCodec` protocol through FastAPI dependencies. The existing infrastructure module implements the protocol directly. CSV handling and the workbook parser still use the existing code paths.
+
+- Contracts regenerated without changes. The full quality gate passed on 2026-11-29 (151 backend tests, one existing Starlette deprecation warning, domain purity, Ruff, strict mypy, frontend TypeScript and ESLint).
+
+## Prior weekly roster privacy changes
+
+- The weekly roster reuses the manager's employee scope to decide which leave types to show. Host-only managers see the dates plus vacation or generic absence. Managers authorized for the employee's home store and department can see the original types. ADR-019 records the policy.
+- Only host-store shifts overlapping the requested week establish visitor visibility. Cross-week rest checks still use the padded window. The weekly schedule endpoint test in `backend/tests/test_wave1_b1_b2_b4.py` covers both manager scopes, medical and ordinary absence, vacation, and an adjacent week.
+- Contracts regenerated without changes. Full quality gate passed on 2026-11-29 (150 backend tests, domain purity, Ruff, strict mypy, frontend TypeScript and ESLint). Independent permission review passed after the week-boundary correction.
+
+## Prior P2 delivery (`50deaf2`)
 
 - Payroll export batches encrypted NIE/DNI and NAF reads by tenant and closing employee IDs. Masked exports still use closing snapshots. See the payroll use case and `backend/tests/test_wave1_b5_gestoria_full_ids.py`.
 - Kiosk clocking returns `429 KIOSK_PIN_THROTTLED` with `Retry-After` on the fifth failed PIN within five minutes. The cooldown lasts 60 seconds per tenant, employee and store. ADR-018 records the design. The API contract, generated types and both UI locales are synchronized.
@@ -10,5 +51,4 @@
 
 - On 2026-11-28, isolated PostgreSQL checks verified the migration upgrade/downgrade/upgrade, payroll query count and tenant filtering. Ten concurrent invalid PIN attempts produced four invalid-PIN and six throttled responses. The frontend production build passed.
 - Apply migration `0014_kiosk_pin_failures` before deploying the updated backend to a persistent database. The shared development database was last recorded at `0013_p1_retail_ops_enhancements`.
-- Optional privacy follow-up: minimize non-vacation leave types shown to a host store for visiting employees.
 - For the P1 handoff, run `git show 3886a55:.ai/memory/HANDOFF.md`. To list this delivery's files, use `git show --stat` on the P2 commit.

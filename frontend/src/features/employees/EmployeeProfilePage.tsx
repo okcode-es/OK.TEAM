@@ -556,7 +556,7 @@ export function EmployeeProfilePage({
         employee && (
           <>
             {/* Rich Header Banner */}
-            <div className="rounded-xl border border-slate-200/75 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="rounded-2xl border border-slate-200/55 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-4">
                   <div className="relative shrink-0">
@@ -581,7 +581,7 @@ export function EmployeeProfilePage({
 
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+                      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
                         {employee.full_name}
                       </h1>
                       <Badge
@@ -651,7 +651,7 @@ export function EmployeeProfilePage({
               </div>
 
               {/* Horizontal Primary Tabs */}
-              <div className="mt-5 -mb-5 flex items-center gap-5 overflow-x-auto border-t border-slate-100 pt-1">
+              <div className="mt-6 -mb-6 flex items-center gap-6 overflow-x-auto border-t border-slate-100 pt-1">
                 {primaryTabs.map((tab) => {
                   if (tab.id === 'leaves' && !canViewLeaves) return null
                   const Icon = tab.icon
@@ -715,12 +715,12 @@ export function EmployeeProfilePage({
             )}
 
             {primaryTab === 'personal' && (
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 {/* Left Vertical Secondary Menu */}
                 <aside className="lg:col-span-3">
                   <nav
                     aria-label={isEs ? 'Secciones personales' : '资料分类'}
-                    className="flex flex-row gap-1 overflow-x-auto rounded-xl border border-slate-200/75 bg-white p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:flex-col"
+                    className="flex flex-row gap-1 overflow-x-auto rounded-2xl border border-slate-200/55 bg-white p-3 shadow-[0_2px_12px_rgba(15,23,42,0.04)] lg:flex-col"
                   >
                     {personalSubTabs.map((sub) => {
                       const Icon = sub.icon
@@ -731,7 +731,7 @@ export function EmployeeProfilePage({
                           type="button"
                           onClick={() => setPersonalSubTab(sub.id)}
                           className={cn(
-                            'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors',
+                            'flex shrink-0 items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-left text-xs font-medium transition-colors',
                             active
                               ? 'bg-blue-50 text-[#2563EB]'
                               : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
@@ -746,7 +746,7 @@ export function EmployeeProfilePage({
                 </aside>
 
                 {/* Right Key-Value View / Edit Panel */}
-                <div className="space-y-4 lg:col-span-9">
+                <div className="space-y-6 lg:col-span-9">
                   <form
                     onSubmit={handleSave}
                     onKeyDown={(e) => {
@@ -755,9 +755,9 @@ export function EmployeeProfilePage({
                       }
                     }}
                   >
-                    <Card className="gap-4 py-5">
-                      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-slate-100 px-6 pb-3">
-                        <CardTitle className="text-sm font-semibold text-slate-900">
+                    <Card className="gap-5 py-6">
+                      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-slate-100 px-6 pb-4">
+                        <CardTitle className="text-base font-semibold text-slate-900">
                           {
                             personalSubTabs.find((s) => s.id === personalSubTab)
                               ?.label
@@ -772,16 +772,16 @@ export function EmployeeProfilePage({
                               setSavedNotice(false)
                               setIsEditing(true)
                             }}
-                            className="h-8 text-xs"
+                            className="h-9 text-xs"
                           >
                             {isEs ? 'Modificar' : '修改'}
                           </Button>
                         )}
                       </CardHeader>
 
-                      <CardContent className="space-y-4 px-6">
+                      <CardContent className="space-y-5 px-6">
                         {personalSubTab === 'public' && (
-                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                             <div className="space-y-1.5">
                               <Label className="text-xs text-slate-500">
                                 {t('employees.fields.fullName')}

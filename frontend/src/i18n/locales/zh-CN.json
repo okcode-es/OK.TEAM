@@ -34,7 +34,9 @@
     "organization": "企业设置",
     "switchTenant": "切换企业",
     "signOut": "退出登录",
-    "openMenu": "打开导航菜单"
+    "openMenu": "打开导航菜单",
+    "myProfile": "个人 360° 档案",
+    "userMenuLabel": "用户菜单"
   },
   "auth": {
     "title": "登录 okTeam HR",
@@ -1030,6 +1032,12 @@
       "onsite": "到店",
       "remote": "远程"
     },
+    "workModeToggle": {
+      "onsiteSwitchHint": "当前：到店打卡（点击切换远程）",
+      "remoteSwitchHint": "当前：远程办公（点击切换到店）",
+      "onsiteLockedHint": "当前班次：到店办公",
+      "remoteLockedHint": "当前班次：远程办公"
+    },
     "status": {
       "working": "工作中",
       "onBreak": "休息中",
@@ -1078,6 +1086,9 @@
       "title": "全员在岗状态 (Who's in)",
       "drawerDescription": "当前状态下的全部员工实时明细。",
       "emptyGroup": "该状态下暂无员工。",
+      "nobody": "无人",
+      "memberCountOne": "{{count}} 人",
+      "memberCountOther": "{{count}} 人",
       "statuses": {
         "working": "到店工作中",
         "remote": "远程办公",
@@ -1093,7 +1104,10 @@
     },
     "holidays": {
       "title": "近期西班牙节假日",
-      "empty": "近期暂无全国或自治区节假日。"
+      "empty": "近期暂无全国或自治区节假日。",
+      "today": "今天",
+      "daysCountOne": "{{count}} 天",
+      "daysCountOther": "{{count}} 天"
     },
     "quickReports": {
       "title": "快捷合规报表"
@@ -1119,7 +1133,19 @@
     },
     "notifications": {
       "title": "异常与合规提醒",
-      "empty": "当前无异常提醒，考勤合规。"
+      "empty": "当前无异常提醒，考勤合规。",
+      "alerts": {
+        "dailyMaxExceeded": "当日净工时（{{actual}} 小时）超出法定上限（{{limit}} 小时，Art. 34.3 ET）",
+        "interShiftRestViolation": "班次间隔休息（{{actual}} 小时）不足法定最低 {{limit}} 小时（Art. 34.3 ET）",
+        "missingContinuousBreak": "连续工作（{{actual}} 小时）缺少法定至少 {{limit}} 分钟休息（Art. 34.4 ET）",
+        "partTimeOvertimeProhibited": "兼职周工时（{{actual}} 小时）超出合同约定 {{limit}} 小时/周，依法禁止常规加班（Art. 12.4.c ET）",
+        "weeklyOvertime": "本周累计工时（{{actual}} 小时）超出常规上限（{{limit}} 小时），加班 {{overtime}} 小时（Art. 34.1 ET）",
+        "annualOvertimeExceeded": "年度累计加班（{{actual}} 小时）超出法定 {{limit}} 小时/年上限（Art. 35.2 ET）",
+        "annualOvertimeWarning": "年度累计加班（{{actual}} 小时）接近法定 {{limit}} 小时/年上限（Art. 35.2 ET）",
+        "attendanceCorrectionWithReason": "考勤修正记录：{{reason}}",
+        "attendanceCorrection": "存在一条考勤修正记录，点击查看详情",
+        "genericAttendanceAlert": "考勤合规预警，点击前往考勤台账核查"
+      }
     },
     "team": {
       "title": "我的团队与审批主管",

@@ -290,7 +290,7 @@ export function StoresPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 id="stores-table-heading" className="text-lg font-semibold text-slate-900">
+          <h1 id="stores-table-heading" className="text-2xl font-semibold tracking-tight text-slate-900">
             {t('stores.title')}
           </h1>
           <p className="text-sm text-slate-600">{t('stores.subtitle')}</p>
@@ -364,13 +364,13 @@ export function StoresPage() {
           className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
         >
           <Table>
-            <TableHeader className="sticky top-0 bg-slate-50">
+            <TableHeader className="sticky top-0 bg-slate-50/80">
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id} className="border-slate-200">
+                <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
-                      className="px-4 py-2.5 text-xs font-medium whitespace-nowrap text-slate-600"
+                      className="whitespace-nowrap"
                     >
                       {header.isPlaceholder
                         ? null
@@ -387,7 +387,7 @@ export function StoresPage() {
               {loading ? (
                 Array.from({ length: 3 }).map((_, idx) => (
                   <TableRow key={idx}>
-                    <TableCell colSpan={columns.length} className="px-4 py-3">
+                    <TableCell colSpan={columns.length}>
                       <Skeleton className="h-5 w-full" />
                     </TableCell>
                   </TableRow>
@@ -396,7 +396,7 @@ export function StoresPage() {
                 <TableRow>
                   <TableCell
                     colSpan={columns.length}
-                    className="px-4 py-10 text-center text-sm text-slate-500"
+                    className="py-10 text-center text-sm text-slate-500"
                   >
                     {t('stores.empty')}
                   </TableCell>
@@ -406,12 +406,12 @@ export function StoresPage() {
                   <TableRow
                     key={row.id}
                     onClick={() => openEditDrawer(row.original)}
-                    className="cursor-pointer border-slate-200 hover:bg-slate-50"
+                    className="cursor-pointer"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell
                         key={cell.id}
-                        className="px-4 py-2.5 text-sm whitespace-nowrap"
+                        className="text-sm whitespace-nowrap"
                       >
                         {flexRender(
                           cell.column.columnDef.cell,

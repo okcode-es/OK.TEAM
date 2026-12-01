@@ -5,15 +5,24 @@ description: >-
   在开发任何前端页面、组件、表单、表格、排班/缺勤时间轴、员工档案、双语文案或公用平板打卡终端前必须加载。
 ---
 
-# okTeam UI Craft Specification (v2 — Personio Layout + okTeam Light Enterprise Palette)
+# okTeam UI Craft Specification (v2.1 — Enterprise Breathing Room + Personio Layout + Light Enterprise Palette)
 
-面向西班牙华人企业主、店长与员工的极简中文体验 + 100% 西班牙劳动法合规输出。采用 **Personio 级企业布局架构与高密度信息排布**，搭配 **okTeam 专业浅色企业风配色体系**，追求高对比度、层次清晰、零暗黑沉重感、零装饰噪音的生产力工具质感。
+面向西班牙华人企业主、店长与员工的极简中文体验 + 100% 西班牙劳动法合规输出。采用 **Personio 级企业布局架构与舒展的“企业级呼吸感”留白节奏**，搭配 **okTeam 专业浅色企业风配色体系**，追求高对比度、层次清晰、零暗黑沉重感、零装饰噪音的生产力工具质感。
 
 ## 1. 视觉系统红线（严禁暗黑背景与浅蓝侧栏）
 - **左侧可折叠导航栏**：深海夜蓝 **`#0B1120`**（`bg-slate-950`），高对比度柔白图标与文字（`text-slate-300` / `hover:text-white`），激活态采用**企业钴蓝胶囊高亮**（`bg-[#2563EB] text-white` 或 `bg-blue-600 text-white`）；支持展开（图标+文字）与收起（极简图标列）；左下角固定帮助入口、个人头像与一键快捷打卡按钮（`▶`）。
-- **主工作区画布与卡片层级**：
+- **主工作区画布、留白与卡片层级**：
   - 页面底色固定柔冷浅灰 **`#F3F5F9`**（`bg-[#F3F5F9]`）。
-  - 主工作区卡片使用纯白圆角卡：**`bg-white rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.04)]`**。
+  - 主内容容器统一限宽并放宽外边距：**`max-w-[1440px] mx-auto px-4 py-4 lg:px-8 lg:py-6`**（移动端保留 `pb-36` 安全底边距）；大模块与区块之间统一采用 **`gap-6` / `space-y-6`** 拉开节奏。
+  - 主工作区卡片统一采用柔和弥散大圆角白卡：**`bg-white rounded-2xl border border-slate-200/55 shadow-[0_2px_12px_rgba(15,23,42,0.04)]`**，默认内边距 **`p-5` / `p-6`**，严禁使用生硬深灰实线边框（如 `border-gray-300`）。
+- **字号、行距与视觉主次**：
+  - 页面主标题：**`text-2xl font-semibold tracking-tight text-slate-900`**。
+  - 卡片标题：**`text-base font-semibold text-slate-900`**。
+  - 辅助说明 / 表头 / 标签：**`text-xs font-medium text-slate-500`**；正文行距统一适当放宽（**`leading-relaxed`**）。
+- **基础组件呼吸感标准（`src/components/ui/`）**：
+  - **Table**：表头清爽弱化（`text-xs font-medium text-slate-500 h-11`）；数据行统一 **`h-14`**（垂直内边距 `py-3.5`），**彻底去掉所有纵向竖线**，仅保留极浅横向分割线（`border-b border-slate-100`）与柔和悬停态（`hover:bg-slate-50/80`）。
+  - **Dialog / Sheet**：遮罩层采用轻微毛玻璃（`backdrop-blur-[2px] bg-slate-950/25`）；内部留白 `p-6`，表单项间距 `space-y-5`，底部操作栏用极浅顶线（`border-t border-slate-100`）自然分隔。
+  - **Input / Select / Button**：统一 **`rounded-lg`** 与 **`h-10`** 标准高度，聚焦环柔和（`focus-visible:ring-4 focus-visible:ring-blue-600/10`）。
 - **品牌主色与语义色**：
   - 品牌主色：**企业钴蓝 `#2563EB`（`blue-600` / hover `blue-700`）**，用于主操作按钮、活跃 Tab 下划线、链接、环形/线性进度条、日历“今天”高亮竖线与焦点环。
   - 业务状态严格采用低饱和胶囊：
@@ -23,11 +32,11 @@ description: >-
     - 危险 / 缺勤 / 病假 / 驳回：`text-rose-700 bg-rose-50 border-rose-200`
     - 中性 / 未开始 / 已归档：`text-slate-600 bg-slate-100 border-slate-200`
 - **数字排版**：所有工时、时间、日期、薪资、人数、周次、统计数值**强制添加 `tabular-nums`**，保证纵向对齐。
-- **无障碍对比度红线（WCAG AA）**：纯白底色上的所有可读说明文字、表单辅助文案与底部合规小字**最低使用 `text-slate-600`**（对比度 ≥ 4.5:1），严禁将 `text-slate-400` 用于需要用户阅读的正文/条款。
+- **无障碍对比度红线（WCAG AA）**：纯白底色上的辅助说明与表头最低使用 `text-slate-500`（≥ 4.5:1），正文与底部合规条款建议使用 `text-slate-600`，严禁将 `text-slate-400` 用于需要用户阅读的正文/条款。
 - **绝对禁止清单**：
   - 禁止暗黑背景主工作区、禁止浅蓝侧边栏、禁止任何紫蓝渐变/渐变背景/渐变文字/发光霓虹效果。
   - 禁止使用 Emoji 作为功能图标（统一使用 `lucide-react` 16px/20px 细线图标）。
-  - 禁止重阴影与超过 1 层阴影嵌套（卡片仅限极柔 `shadow-[0_1px_2px_rgba(15,23,42,0.04)]`，Popovers/Drawers/Dialogs 仅限单层 `shadow-sm`/`shadow-md`）。
+  - 禁止重阴影与超过 1 层阴影嵌套（卡片仅限极柔弥散 `shadow-[0_2px_12px_rgba(15,23,42,0.04)]`，Popovers/Drawers/Dialogs 仅限单层柔和阴影）。
   - 禁止向界面透出任何原始后端英文异常或 JS 堆栈（所有异常必须走 `errorTranslator.ts` 与全局 `ErrorBoundary`）。
 
 ## 2. 五套标准页面母版骨架

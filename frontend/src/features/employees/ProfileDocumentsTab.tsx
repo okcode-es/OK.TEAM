@@ -262,32 +262,32 @@ export function ProfileDocumentsTab({ employee }: ProfileDocumentsTabProps) {
           onAction={canUpload ? () => setUploadOpen(true) : undefined}
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200/75 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="overflow-hidden rounded-2xl border border-slate-200/55 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader className="bg-slate-50/80">
-                <TableRow className="border-slate-200">
-                  <TableHead className="px-4 text-xs font-semibold text-slate-600">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>
                     {isEs ? 'Documento' : '文件名'}
                   </TableHead>
-                  <TableHead className="px-4 text-xs font-semibold text-slate-600">
+                  <TableHead>
                     {isEs ? 'Fecha' : '日期'}
                   </TableHead>
-                  <TableHead className="px-4 text-xs font-semibold text-slate-600">
+                  <TableHead>
                     {isEs ? 'Categoría' : '分类'}
                   </TableHead>
-                  <TableHead className="px-4 text-xs font-semibold text-slate-600">
+                  <TableHead>
                     {isEs ? 'Firma electrónica' : '电子签收状态'}
                   </TableHead>
-                  <TableHead className="px-4 text-right text-xs font-semibold text-slate-600">
+                  <TableHead className="text-right">
                     {isEs ? 'Acciones' : '操作'}
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {items.map((item) => (
-                  <TableRow key={item.document.id} className="border-slate-200">
-                    <TableCell className="px-4 py-3">
+                  <TableRow key={item.document.id}>
+                    <TableCell>
                       <div className="font-medium text-slate-900">
                         {item.document.title}
                       </div>
@@ -295,10 +295,10 @@ export function ProfileDocumentsTab({ employee }: ProfileDocumentsTabProps) {
                         {item.document.original_filename}
                       </div>
                     </TableCell>
-                    <TableCell className="px-4 py-3 text-xs text-slate-600 tabular-nums">
+                    <TableCell className="text-xs text-slate-600 tabular-nums">
                       {formatUtcDateTime(item.document.created_at, locale)}
                     </TableCell>
-                    <TableCell className="px-4 py-3">
+                    <TableCell>
                       <Badge
                         variant="outline"
                         className={cn(
@@ -309,7 +309,7 @@ export function ProfileDocumentsTab({ employee }: ProfileDocumentsTabProps) {
                         {t(`documents.categories.${item.document.category}`)}
                       </Badge>
                     </TableCell>
-                    <TableCell className="px-4 py-3">
+                    <TableCell>
                       {!item.document.requires_signature ? (
                         <span className="text-xs text-slate-400">—</span>
                       ) : item.signed_by_self ? (

@@ -501,17 +501,17 @@ export function DocumentsPage() {
   })
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* Header */}
       <div className="space-y-1">
-        <h1 className="text-lg font-semibold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
           {t('documents.title')}
         </h1>
-        <p className="text-sm text-slate-600">{t('documents.subtitle')}</p>
+        <p className="text-sm leading-relaxed text-slate-600">{t('documents.subtitle')}</p>
       </div>
 
       {/* Compact Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/55 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2">
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
             <SelectTrigger className="min-w-44 bg-white">

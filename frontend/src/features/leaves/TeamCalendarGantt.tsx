@@ -209,7 +209,7 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/75 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/55 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
@@ -364,7 +364,7 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200/75 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="overflow-hidden rounded-2xl border border-slate-200/55 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
           <div ref={scrollRef} className="overflow-x-auto">
             <div
               className="relative min-w-max"

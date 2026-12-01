@@ -34,7 +34,9 @@
     "organization": "Empresa",
     "switchTenant": "Cambiar empresa",
     "signOut": "Cerrar sesión",
-    "openMenu": "Abrir menú de navegación"
+    "openMenu": "Abrir menú de navegación",
+    "myProfile": "Mi perfil 360°",
+    "userMenuLabel": "Menú de usuario"
   },
   "auth": {
     "title": "Iniciar sesión en okTeam HR",
@@ -1030,6 +1032,12 @@
       "onsite": "Presencial",
       "remote": "Remoto"
     },
+    "workModeToggle": {
+      "onsiteSwitchHint": "Modalidad: Presencial (clic para cambiar a remoto)",
+      "remoteSwitchHint": "Modalidad: Remoto (clic para cambiar a presencial)",
+      "onsiteLockedHint": "Turno actual: Presencial",
+      "remoteLockedHint": "Turno actual: Remoto"
+    },
     "status": {
       "working": "Trabajando",
       "onBreak": "En pausa",
@@ -1078,6 +1086,9 @@
       "title": "Who's in",
       "drawerDescription": "Detalle en tiempo real de empleados en este estado.",
       "emptyGroup": "No hay empleados en este estado.",
+      "nobody": "Nadie",
+      "memberCountOne": "{{count}} empleado",
+      "memberCountOther": "{{count}} empleados",
       "statuses": {
         "working": "Trabajando",
         "remote": "Remoto",
@@ -1093,7 +1104,10 @@
     },
     "holidays": {
       "title": "Próximos festivos",
-      "empty": "Sin festivos próximos registrados."
+      "empty": "Sin festivos próximos registrados.",
+      "today": "Hoy",
+      "daysCountOne": "{{count}} día",
+      "daysCountOther": "{{count}} días"
     },
     "quickReports": {
       "title": "Últimos informes"
@@ -1119,7 +1133,19 @@
     },
     "notifications": {
       "title": "Notificaciones",
-      "empty": "Sin incidencias ni alertas pendientes."
+      "empty": "Sin incidencias ni alertas pendientes.",
+      "alerts": {
+        "dailyMaxExceeded": "La jornada diaria ({{actual}} h) supera el límite legal ({{limit}} h, Art. 34.3 ET)",
+        "interShiftRestViolation": "El descanso entre jornadas ({{actual}} h) es inferior al mínimo legal de {{limit}} h (Art. 34.3 ET)",
+        "missingContinuousBreak": "La jornada continuada ({{actual}} h) no cumple el descanso mínimo de {{limit}} min (Art. 34.4 ET)",
+        "partTimeOvertimeProhibited": "Jornada parcial ({{actual}} h) supera las {{limit}} h/semana contratadas (Art. 12.4.c ET)",
+        "weeklyOvertime": "Las horas semanales ({{actual}} h) superan el límite ordinario ({{limit}} h): {{overtime}} h extra (Art. 34.1 ET)",
+        "annualOvertimeExceeded": "Las horas extra anuales ({{actual}} h) superan el tope legal de {{limit}} h/año (Art. 35.2 ET)",
+        "annualOvertimeWarning": "Las horas extra anuales ({{actual}} h) se acercan al tope legal de {{limit}} h/año (Art. 35.2 ET)",
+        "attendanceCorrectionWithReason": "Corrección de fichaje: {{reason}}",
+        "attendanceCorrection": "Registro de corrección de fichaje disponible",
+        "genericAttendanceAlert": "Alerta de cumplimiento horario. Revisa el registro de jornada."
+      }
     },
     "team": {
       "title": "Tu equipo y responsables",

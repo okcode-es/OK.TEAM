@@ -773,7 +773,7 @@ function LeavesWorkspace({
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             {isEs ? 'Gestión del tiempo' : '时间管理'}
           </h1>
           <p className="text-sm text-slate-600">

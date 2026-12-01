@@ -93,12 +93,12 @@ export function OrganizationSettingsPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-lg font-semibold text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
           {t('organization.title')}
         </h1>
-        <p className="text-sm text-slate-600">{t('organization.subtitle')}</p>
+        <p className="text-sm leading-relaxed text-slate-600">{t('organization.subtitle')}</p>
       </div>
 
       {!isOwner && (

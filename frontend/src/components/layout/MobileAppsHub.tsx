@@ -75,7 +75,7 @@ export function MobileAppsHub({ onNavigate }: MobileAppsHubProps) {
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
-              className="flex flex-col items-start gap-2 rounded-xl border border-slate-200/75 bg-white p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
+              className="flex flex-col items-start gap-2 rounded-2xl border border-slate-200/55 bg-white p-5 text-left shadow-[0_2px_12px_rgba(15,23,42,0.04)] transition-colors hover:bg-slate-50 focus-visible:ring-4 focus-visible:ring-blue-600/10 focus-visible:outline-none"
             >
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[#2563EB]">
                 <Icon className="h-4 w-4" aria-hidden="true" />

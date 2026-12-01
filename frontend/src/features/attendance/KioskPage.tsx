@@ -345,8 +345,8 @@ export function KioskPage({
   if (!canOperateKiosk) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F3F5F9] p-6">
-        <div className="w-full max-w-xl rounded-xl border border-slate-200/75 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-          <h1 className="text-lg font-semibold text-slate-900">
+        <div className="w-full max-w-xl rounded-2xl border border-slate-200/55 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             {t('kiosk.unauthorizedTitle')}
           </h1>
           <p className="mt-1.5 text-sm text-slate-600">
@@ -451,13 +451,13 @@ export function KioskPage({
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
         <div className="space-y-5">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
               {t('kiosk.title')}
             </h1>
             <p className="mt-1 text-sm text-slate-600">{t('kiosk.subtitle')}</p>
           </div>
 
-          <section className="rounded-xl border border-slate-200/75 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6">
+          <section className="rounded-2xl border border-slate-200/55 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
             <div className="space-y-5">
               {/* Store Selector (hidden when locked) or Locked Store Banner */}
               {isLocked ? (

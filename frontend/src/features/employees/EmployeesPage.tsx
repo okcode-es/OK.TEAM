@@ -594,14 +594,14 @@ export function EmployeesPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* Header + Primary Tabs */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             {isEs ? 'Organización' : '组织与员工'}
           </h1>
-          <p className="text-sm text-slate-600">
+          <p className="mt-1 text-sm leading-relaxed text-slate-600">
             {primaryTab === 'org' || isEmployeeRole
               ? t('orgChart.subtitle')
               : t('employees.subtitle')}
@@ -698,7 +698,7 @@ export function EmployeesPage() {
 
       {/* List-specific Toolbar (hidden in Org Chart tab and simplified for employee Public Directory) */}
       {primaryTab === 'list' && !isEmployeeRole && (
-        <div className="relative space-y-2 rounded-xl border border-slate-200/75 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="relative space-y-3 rounded-2xl border border-slate-200/55 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             {primaryTab === 'list' && (
@@ -1068,8 +1068,8 @@ export function EmployeesPage() {
             onOpenFullProfile={(employeeId) => setSelectedEmployeeId(employeeId)}
           />
         ) : isEmployeeRole ? (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/75 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/55 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
               <div className="relative min-w-56 flex-1 sm:w-72 sm:flex-none">
                 <Search
                   className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -1085,7 +1085,7 @@ export function EmployeesPage() {
                     }
                   }}
                   placeholder={t('orgChart.toolbar.searchPlaceholder')}
-                  className="h-8 pl-9 text-xs"
+                  className="pl-9 text-xs"
                 />
               </div>
               {!loading && (
@@ -1098,28 +1098,28 @@ export function EmployeesPage() {
             </div>
 
             {loading ? (
-              <Skeleton className="h-64 w-full rounded-xl" />
+              <Skeleton className="h-64 w-full rounded-2xl" />
             ) : filteredPublicNodes.length === 0 ? (
               <EmptyState icon={Users} title={t('employees.empty')} />
             ) : (
-              <section className="overflow-hidden rounded-xl border border-slate-200/75 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <section className="overflow-hidden rounded-2xl border border-slate-200/55 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
                 <div className="overflow-x-auto">
                   <Table>
-                    <TableHeader className="bg-slate-50/80">
-                      <TableRow className="border-slate-200">
-                        <TableHead className="h-10 px-4 text-xs font-semibold text-slate-600">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>
                           {t('employees.columns.employee')}
                         </TableHead>
-                        <TableHead className="h-10 px-4 text-xs font-semibold text-slate-600">
+                        <TableHead>
                           {t('orgChart.fields.jobTitle')}
                         </TableHead>
-                        <TableHead className="h-10 px-4 text-xs font-semibold text-slate-600">
+                        <TableHead>
                           {t('orgChart.fields.department')}
                         </TableHead>
-                        <TableHead className="h-10 px-4 text-xs font-semibold text-slate-600">
+                        <TableHead>
                           {t('orgChart.fields.store')}
                         </TableHead>
-                        <TableHead className="h-10 px-4 text-xs font-semibold text-slate-600">
+                        <TableHead>
                           {t('orgChart.fields.workEmail')}
                         </TableHead>
                       </TableRow>
@@ -1132,9 +1132,9 @@ export function EmployeesPage() {
                             setPublicDrawerNodeId(node.id)
                             setPublicDrawerOpen(true)
                           }}
-                          className="cursor-pointer border-slate-200 hover:bg-blue-50/30"
+                          className="cursor-pointer"
                         >
-                          <TableCell className="px-4 py-2.5 text-sm whitespace-nowrap">
+                          <TableCell className="text-sm whitespace-nowrap">
                             <div className="flex items-center gap-2.5">
                               <UserAvatar
                                 avatarUrl={node.avatar_url}
@@ -1146,16 +1146,16 @@ export function EmployeesPage() {
                               </span>
                             </div>
                           </TableCell>
-                          <TableCell className="px-4 py-2.5 text-xs whitespace-nowrap text-slate-700">
+                          <TableCell className="text-xs whitespace-nowrap text-slate-700">
                             {node.job_title || '—'}
                           </TableCell>
-                          <TableCell className="px-4 py-2.5 text-xs whitespace-nowrap text-slate-700">
+                          <TableCell className="text-xs whitespace-nowrap text-slate-700">
                             {node.department_name || '—'}
                           </TableCell>
-                          <TableCell className="px-4 py-2.5 text-xs whitespace-nowrap text-slate-700">
+                          <TableCell className="text-xs whitespace-nowrap text-slate-700">
                             {node.store_name || '—'}
                           </TableCell>
-                          <TableCell className="px-4 py-2.5 text-xs whitespace-nowrap text-slate-600">
+                          <TableCell className="text-xs whitespace-nowrap text-slate-600">
                             {node.work_email || '—'}
                           </TableCell>
                         </TableRow>
@@ -1181,15 +1181,15 @@ export function EmployeesPage() {
           </div>
         ) : viewMode === 'card' ? (
         loading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-32 rounded-xl" />
+              <Skeleton key={i} className="h-32 rounded-2xl" />
             ))}
           </div>
         ) : filteredEmployees.length === 0 ? (
           <EmptyState icon={Users} title={t('employees.empty')} />
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredEmployees.map((emp) => {
               const st = storeMap.get(emp.primary_store_id)
               return (
@@ -1197,7 +1197,7 @@ export function EmployeesPage() {
                   key={emp.id}
                   type="button"
                   onClick={() => setSelectedEmployeeId(emp.id)}
-                  className="flex flex-col gap-3 rounded-xl border border-slate-200/75 bg-white p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-blue-200 hover:bg-blue-50/20"
+                  className="flex flex-col gap-3 rounded-2xl border border-slate-200/55 bg-white p-5 text-left shadow-[0_2px_12px_rgba(15,23,42,0.04)] transition-colors hover:border-blue-200 hover:bg-blue-50/20"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
@@ -1239,16 +1239,16 @@ export function EmployeesPage() {
           </div>
         )
       ) : (
-        <section className="overflow-hidden rounded-xl border border-slate-200/75 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <section className="overflow-hidden rounded-2xl border border-slate-200/55 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader className="bg-slate-50/80">
+              <TableHeader>
                 {table.getHeaderGroups().map((hg) => (
-                  <TableRow key={hg.id} className="border-slate-200">
+                  <TableRow key={hg.id}>
                     {hg.headers.map((header) => (
                       <TableHead
                         key={header.id}
-                        className="h-10 px-4 text-xs font-semibold whitespace-nowrap text-slate-600"
+                        className="whitespace-nowrap"
                       >
                         {header.isPlaceholder
                           ? null
@@ -1264,9 +1264,9 @@ export function EmployeesPage() {
               <TableBody>
                 {loading ? (
                   Array.from({ length: 5 }).map((_, idx) => (
-                    <TableRow key={idx} className="border-slate-200">
+                    <TableRow key={idx}>
                       {Array.from({ length: 7 }).map((__, colIdx) => (
-                        <TableCell key={colIdx} className="px-4 py-3">
+                        <TableCell key={colIdx}>
                           <Skeleton className="h-4 w-24" />
                         </TableCell>
                       ))}
@@ -1286,12 +1286,12 @@ export function EmployeesPage() {
                     <TableRow
                       key={row.id}
                       onClick={() => setSelectedEmployeeId(row.original.id)}
-                      className="cursor-pointer border-slate-200 hover:bg-blue-50/30"
+                      className="cursor-pointer"
                     >
                       {row.getVisibleCells().map((cell) => (
                         <TableCell
                           key={cell.id}
-                          className="px-4 py-2.5 text-sm whitespace-nowrap"
+                          className="text-sm whitespace-nowrap"
                         >
                           {flexRender(
                             cell.column.columnDef.cell,
@@ -1315,7 +1315,7 @@ export function EmployeesPage() {
           side="right"
           className="flex w-full flex-col overscroll-contain bg-white sm:max-w-lg"
         >
-          <SheetHeader className="border-b border-slate-200 px-6 py-4">
+          <SheetHeader className="border-b border-slate-100 px-6 py-5">
             <SheetTitle>{t('employees.drawer.createTitle')}</SheetTitle>
             <SheetDescription>
               {t('employees.drawer.description')}
@@ -1330,7 +1330,7 @@ export function EmployeesPage() {
                 e.preventDefault()
               }
             }}
-            className="flex-1 space-y-4 overflow-y-auto px-6 py-4"
+            className="flex-1 space-y-5 overflow-y-auto p-6"
           >
             {drawerError && (
               <div
@@ -1676,7 +1676,7 @@ export function EmployeesPage() {
             </div>
           </form>
 
-          <SheetFooter className="flex-row items-center justify-end gap-2 border-t border-slate-200 px-6 py-4">
+          <SheetFooter className="flex-row items-center justify-end gap-2 border-t border-slate-100 px-6 py-4">
             <Button
               type="button"
               variant="outline"
