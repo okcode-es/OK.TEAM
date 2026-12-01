@@ -131,6 +131,17 @@ def _require_shift_employee_scope(
     principal.require_employee_in_scope(employee)
 
 
+def _redact_schedule_leave_types(principal: AuthenticatedPrincipal, employee: Employee) -> bool:
+    if principal.role == UserRole.STORE_MANAGER:
+        return not principal.can_manage_employee(employee)
+    if principal.role == UserRole.ACCOUNTANT:
+        return (
+            employee.user_id != principal.user_id
+            or employee.employment_status not in MUTABLE_STATUSES
+        )
+    return False
+
+
 class GetWeeklyScheduleUseCase:
     def __init__(
         self,
@@ -198,18 +209,12 @@ class GetWeeklyScheduleUseCase:
         padded_start = win_start_utc - timedelta(hours=24)
         padded_end = win_end_utc + timedelta(hours=24)
 
-        if principal.role == UserRole.EMPLOYEE:
-            approved_leaves = await self._leave_repo.list_by_employee(
-                principal.tenant_id,
-                employees[0].id,
-            )
-            approved_leaves = [lv for lv in approved_leaves if lv.status == LeaveStatus.APPROVED]
-        else:
+        if principal.role != UserRole.EMPLOYEE:
             all_store_shifts = await self._shift_repo.list_by_store_window(
                 principal.tenant_id,
                 store.id,
-                window_start_utc=padded_start,
-                window_end_utc=padded_end,
+                window_start_utc=win_start_utc,
+                window_end_utc=win_end_utc,
             )
             home_emp_ids = {e.id for e in employees}
             cross_emp_ids = {
@@ -231,14 +236,14 @@ class GetWeeklyScheduleUseCase:
                     if mgr_dept and cross_emp.department.strip().casefold() != mgr_dept:
                         continue
                     employees.append(cross_emp)
-            approved_leaves = await self._leave_repo.list_by_tenant(
-                principal.tenant_id,
-                status=LeaveStatus.APPROVED,
-            )
 
+        employee_ids = frozenset(emp.id for emp in employees)
+        approved_leaves = await self._leave_repo.list_approved_overlapping(
+            principal.tenant_id, employee_ids, start_date=monday, end_date=sunday
+        )
         employee_shifts = await self._shift_repo.list_by_employees_window(
             principal.tenant_id,
-            frozenset(emp.id for emp in employees),
+            employee_ids,
             window_start_utc=padded_start,
             window_end_utc=padded_end,
         )
@@ -252,14 +257,11 @@ class GetWeeklyScheduleUseCase:
 
         leaves_by_emp: dict[UUID, list[LeaveRequest]] = {}
         for lv in approved_leaves:
-            if lv.start_date <= sunday and lv.end_date >= monday:
-                leaves_by_emp.setdefault(lv.employee_id, []).append(lv)
+            leaves_by_emp.setdefault(lv.employee_id, []).append(lv)
 
         rows: list[EmployeeWeeklyScheduleRow] = []
         for emp in employees:
-            redact_leave_types = principal.role == UserRole.ACCOUNTANT and (
-                emp.user_id != principal.user_id or emp.employment_status not in MUTABLE_STATUSES
-            )
+            redact_leave_types = _redact_schedule_leave_types(principal, emp)
             eval_shifts: list[Shift] = []
             adjacent_shifts: list[Shift] = []
             for shift in shifts_by_emp.get(emp.id, []):

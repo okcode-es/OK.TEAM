@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
+from typing import Protocol
 
 from app.domain.employees import (
     ContractType,
@@ -48,6 +49,14 @@ IMPORT_TEMPLATE_COLUMNS: tuple[str, ...] = (
     "naf",
     "job_title",
 )
+
+
+class XlsxCodec(Protocol):
+    def generate_xlsx(
+        self, sheet_name: str, headers: list[str], rows: list[list[str]]
+    ) -> bytes: ...
+
+    def parse_xlsx(self, content: bytes) -> tuple[list[str], list[list[str]]]: ...
 
 
 @dataclass(frozen=True, slots=True)

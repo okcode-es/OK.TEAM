@@ -1382,6 +1382,26 @@ class SqlAlchemyLeaveRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def list_approved_overlapping(
+        self, tenant_id: UUID, employee_ids: frozenset[UUID], *, start_date: date, end_date: date
+    ) -> list[LeaveRequest]:
+        if not employee_ids:
+            return []
+        stmt = (
+            select(LeaveRequestModel)
+            .where(
+                LeaveRequestModel.tenant_id == tenant_id,
+                LeaveRequestModel.employee_id.in_(employee_ids),
+                LeaveRequestModel.deleted_at.is_(None),
+                LeaveRequestModel.status == LeaveStatus.APPROVED.value,
+                LeaveRequestModel.start_date <= end_date,
+                LeaveRequestModel.end_date >= start_date,
+            )
+            .order_by(LeaveRequestModel.start_date.desc(), LeaveRequestModel.id.asc())
+        )
+        result = await self._session.execute(stmt)
+        return [_to_leave_request(row) for row in result.scalars().all()]
+
     async def get_by_id(self, tenant_id: UUID, leave_id: UUID) -> LeaveRequest | None:
         stmt = select(LeaveRequestModel).where(
             LeaveRequestModel.tenant_id == tenant_id,

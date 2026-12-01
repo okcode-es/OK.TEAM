@@ -14,6 +14,7 @@ from app.domain.bulk_import import (
     BulkImportErrorItem,
     BulkImportResult,
     ValidatedImportRow,
+    XlsxCodec,
     parse_csv_rows,
     validate_import_row,
 )
@@ -21,10 +22,12 @@ from app.domain.employees import Employee, EmploymentStatus, PiiCipher
 from app.domain.organization import ValidationDomainError
 from app.domain.repositories import EmployeeRepository, StoreRepository
 from app.domain.security import ADMIN_ROLES, AuthenticatedPrincipal, ForbiddenScopeError
-from app.infrastructure.xlsx_codec import generate_xlsx, parse_xlsx
 
 
 class DownloadImportTemplateUseCase:
+    def __init__(self, xlsx_codec: XlsxCodec) -> None:
+        self._xlsx_codec = xlsx_codec
+
     def execute(
         self,
         principal: AuthenticatedPrincipal,
@@ -66,7 +69,7 @@ class DownloadImportTemplateUseCase:
                 "okteam_employees_template.csv",
             )
         if fmt == "xlsx":
-            xlsx_bytes = generate_xlsx(
+            xlsx_bytes = self._xlsx_codec.generate_xlsx(
                 "Employees",
                 list(IMPORT_TEMPLATE_COLUMNS),
                 [sample_row],
@@ -85,10 +88,12 @@ class BulkImportEmployeesUseCase:
         employee_repo: EmployeeRepository,
         store_repo: StoreRepository,
         pii_cipher: PiiCipher,
+        xlsx_codec: XlsxCodec,
     ) -> None:
         self._employee_repo = employee_repo
         self._store_repo = store_repo
         self._pii_cipher = pii_cipher
+        self._xlsx_codec = xlsx_codec
 
     async def execute(
         self,
@@ -111,7 +116,7 @@ class BulkImportEmployeesUseCase:
 
         lower_fn = filename.strip().lower()
         if lower_fn.endswith(".xlsx"):
-            headers, data_rows = parse_xlsx(content)
+            headers, data_rows = self._xlsx_codec.parse_xlsx(content)
         elif lower_fn.endswith(".csv"):
             headers, data_rows = parse_csv_rows(content)
         else:

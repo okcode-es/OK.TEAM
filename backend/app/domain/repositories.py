@@ -361,6 +361,10 @@ class ShiftRepository(Protocol):
 class LeaveRepository(Protocol):
     async def get_by_id(self, tenant_id: UUID, leave_id: UUID) -> LeaveRequest | None: ...
 
+    async def list_approved_overlapping(
+        self, tenant_id: UUID, employee_ids: frozenset[UUID], *, start_date: date, end_date: date
+    ) -> list[LeaveRequest]: ...
+
     async def list_by_employee(
         self,
         tenant_id: UUID,

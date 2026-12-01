@@ -165,6 +165,16 @@ class InMemoryLeaveRepo:
     def __init__(self) -> None:
         self.leaves: list[LeaveRequest] = []
 
+    async def list_approved_overlapping(
+        self, tenant_id: UUID, employee_ids: frozenset[UUID], *, start_date: date, end_date: date
+    ) -> list[LeaveRequest]:
+        return [
+            lv for lv in self.leaves
+            if lv.tenant_id == tenant_id and lv.employee_id in employee_ids
+            and lv.deleted_at is None and lv.status == LeaveStatus.APPROVED
+            and lv.start_date <= end_date and lv.end_date >= start_date
+        ]
+
     async def get_by_id(self, tenant_id: UUID, leave_id: UUID) -> LeaveRequest | None:
         for lv in self.leaves:
             if lv.tenant_id == tenant_id and lv.id == leave_id and lv.deleted_at is None:

@@ -631,17 +631,26 @@ def test_b4_cross_store_shift_creation_and_rbac(tmp_path: Path) -> None:
             )
         )
 
-    with patch.object(
-        shift_repo, "list_by_employees_window", wraps=shift_repo.list_by_employees_window
-    ) as batch:
+    roster_ids = frozenset({env["emp_bcn"].id, env["emp1"].id})
+    with (
+        patch.object(
+            shift_repo, "list_by_employees_window", wraps=shift_repo.list_by_employees_window
+        ) as batch,
+        patch.object(
+            leave_repo, "list_approved_overlapping", wraps=leave_repo.list_approved_overlapping
+        ) as leaves,
+    ):
         week_b = client.get(
             "/api/v1/shifts/weekly?week_start=2026-11-30&store_id=" + str(env["store_b_id"]),
             headers=hr_h,
         )
         batch.assert_awaited_once_with(
-            env["tenant_id"], frozenset({env["emp_bcn"].id, env["emp1"].id}),
+            env["tenant_id"], roster_ids,
             window_start_utc=datetime(2026, 11, 29, tzinfo=UTC),
             window_end_utc=datetime(2026, 12, 8, tzinfo=UTC),
+        )
+        leaves.assert_awaited_once_with(
+            env["tenant_id"], roster_ids, start_date=date(2026, 11, 30), end_date=date(2026, 12, 6)
         )
     assert week_b.status_code == 200
     assert week_b.json()["store_timezone"] == "Atlantic/Canary"
@@ -653,10 +662,17 @@ def test_b4_cross_store_shift_creation_and_rbac(tmp_path: Path) -> None:
     assert "INTER_SHIFT_REST_VIOLATION" in {a["code"] for a in emp1_rows[0]["alerts"]}
 
     # Employee querying own weekly schedule sees the published cross-store shift at store_b
-    emp_week = client.get(
-        "/api/v1/shifts/weekly?week_start=2026-11-30",
-        headers=env["headers"](env["emp1_uid"]),
-    )
+    with patch.object(
+        leave_repo, "list_approved_overlapping", wraps=leave_repo.list_approved_overlapping
+    ) as leaves:
+        emp_week = client.get(
+            "/api/v1/shifts/weekly?week_start=2026-11-30",
+            headers=env["headers"](env["emp1_uid"]),
+        )
+        leaves.assert_awaited_once_with(
+            env["tenant_id"], frozenset({env["emp1"].id}),
+            start_date=date(2026, 11, 30), end_date=date(2026, 12, 6),
+        )
     assert emp_week.status_code == 200
     assert len(emp_week.json()["rows"]) == 1
     assert len(emp_week.json()["rows"][0]["shifts"]) == 1
@@ -664,6 +680,64 @@ def test_b4_cross_store_shift_creation_and_rbac(tmp_path: Path) -> None:
     assert any(
         s["store_id"] == str(env["store_b_id"]) for s in emp_week.json()["rows"][0]["shifts"]
     )
+
+
+def test_weekly_schedule_masks_visiting_employee_leave(tmp_path: Path) -> None:
+    env = _build_env(tmp_path, now_utc=_NOW)
+    client: TestClient = env["client"]
+    headers = env["headers"]
+    employee = env["emp1"]
+    host = env["store_b_id"]
+    host_manager = _add_member(
+        env, role=UserRole.STORE_MANAGER, store_ids=frozenset({host}), department_scope="Sala"
+    )
+    area_manager = _add_member(
+        env, role=UserRole.STORE_MANAGER, store_ids=frozenset({host, employee.primary_store_id}),
+        department_scope="Sala",
+    )
+    shift = client.post(
+        "/api/v1/shifts", headers=headers(env["hr_id"]),
+        json={
+            "employee_id": str(employee.id), "store_id": str(host),
+            "start_at_utc": "2026-11-30T09:00:00Z", "end_at_utc": "2026-11-30T13:00:00Z",
+            "status": "published",
+        },
+    )
+    assert shift.status_code == 201
+    types_by_date = {"2026-12-01": "sick_leave", "2026-12-02": "day_off", "2026-12-03": "vacation"}
+    for day, leave_type in types_by_date.items():
+        leave = client.post(
+            "/api/v1/leaves", headers=headers(env["emp1_uid"]),
+            json={"leave_type": leave_type, "start_date": day, "end_date": day, "reason": "Test"},
+        )
+        assert leave.status_code == 201
+        approved = client.post(
+            f"/api/v1/leaves/{leave.json()['id']}/review",
+            headers=headers(env["hr_id"]), json={"approve": True},
+        )
+        assert approved.status_code == 200
+
+    host_types = {
+        "2026-12-01": "absence_redacted",
+        "2026-12-02": "absence_redacted",
+        "2026-12-03": "vacation",
+    }
+    for viewer, expected in ((host_manager, host_types), (area_manager, types_by_date)):
+        schedule = client.get(
+            "/api/v1/shifts/weekly", headers=headers(viewer),
+            params={"store_id": str(host), "week_start": "2026-11-30"},
+        )
+        assert schedule.status_code == 200
+        row = next(r for r in schedule.json()["rows"] if r["employee_id"] == str(employee.id))
+        assert [s["id"] for s in row["shifts"]] == [shift.json()["shift"]["id"]]
+        assert {lv["start_date"]: lv["leave_type"] for lv in row["approved_leaves"]} == expected
+
+    previous_week = client.get(
+        "/api/v1/shifts/weekly", headers=headers(host_manager),
+        params={"store_id": str(host), "week_start": "2026-11-23"},
+    )
+    assert previous_week.status_code == 200
+    assert str(employee.id) not in {r["employee_id"] for r in previous_week.json()["rows"]}
 
 
 def test_b4_manual_day_overnight_shift_closing_lock_and_12h_rest(tmp_path: Path) -> None:

@@ -25,7 +25,7 @@ from app.application.employees import (
     UploadEmployeeAvatarUseCase,
     mint_avatar_url,
 )
-from app.domain.bulk_import import MAX_BULK_IMPORT_FILE_BYTES
+from app.domain.bulk_import import MAX_BULK_IMPORT_FILE_BYTES, XlsxCodec
 from app.domain.documents import DocumentStoragePort
 from app.domain.employees import (
     MAX_AVATAR_SIZE_BYTES,
@@ -48,6 +48,7 @@ from app.interfaces.api.deps import (
     get_pii_cipher,
     get_store_repository,
     get_utc_now,
+    get_xlsx_codec,
 )
 
 router = APIRouter(prefix="/employees", tags=["employees"])
@@ -267,9 +268,10 @@ class BulkImportResponse(BaseModel):
 )
 async def download_employee_import_template(
     principal: Annotated[AuthenticatedPrincipal, Depends(get_current_principal)],
+    xlsx_codec: Annotated[XlsxCodec, Depends(get_xlsx_codec)],
     file_format: Annotated[str, Query(alias="format")] = "csv",
 ) -> Response:
-    content, media_type, filename = DownloadImportTemplateUseCase().execute(
+    content, media_type, filename = DownloadImportTemplateUseCase(xlsx_codec).execute(
         principal, file_format=file_format
     )
     return Response(
@@ -288,6 +290,7 @@ async def download_employee_import_template(
 )
 async def bulk_import_employees(
     principal: Annotated[AuthenticatedPrincipal, Depends(get_current_principal)],
+    xlsx_codec: Annotated[XlsxCodec, Depends(get_xlsx_codec)],
     employee_repo: Annotated[EmployeeRepository, Depends(get_employee_repository)],
     store_repo: Annotated[StoreRepository, Depends(get_store_repository)],
     pii_cipher: Annotated[PiiCipher, Depends(get_pii_cipher)],
@@ -298,7 +301,7 @@ async def bulk_import_employees(
 ) -> BulkImportResponse:
     content = await file.read(MAX_BULK_IMPORT_FILE_BYTES + 1)
     result = await BulkImportEmployeesUseCase(
-        employee_repo, store_repo, pii_cipher
+        employee_repo, store_repo, pii_cipher, xlsx_codec
     ).execute(
         principal,
         filename=file.filename or "employees.csv",

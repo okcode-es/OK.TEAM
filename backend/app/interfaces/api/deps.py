@@ -12,6 +12,7 @@ from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.bulk_import import XlsxCodec
 from app.domain.documents import DocumentStoragePort
 from app.domain.employees import PiiCipher
 from app.domain.payroll import AttendancePdfRendererPort
@@ -36,6 +37,7 @@ from app.domain.security import (
     TokenVerificationError,
     VerifiedIdentity,
 )
+from app.infrastructure import xlsx_codec
 from app.infrastructure.config import Settings, get_settings
 from app.infrastructure.database import get_db_session
 from app.infrastructure.document_storage import (
@@ -171,6 +173,10 @@ def get_attendance_day_review_repository(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> AttendanceDayReviewRepository:
     return SqlAlchemyAttendanceDayReviewRepository(session)
+
+
+def get_xlsx_codec() -> XlsxCodec:
+    return xlsx_codec
 
 
 def get_pdf_renderer() -> AttendancePdfRendererPort:

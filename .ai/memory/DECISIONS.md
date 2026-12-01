@@ -101,3 +101,13 @@
 The Kiosk API identifies a terminal by its authorized store. All tablets at that store share one failure counter for each tenant and employee. Five consecutive failures within a fixed five-minute window start a 60-second cooldown. An attempt during cooldown returns the remaining wait and preserves its original end time.
 
 The backend serializes PIN checks on the employee row in PostgreSQL and commits counter changes before writing attendance. Successful PIN verification clears the store counter. PIN rotation, removal and anonymization clear all counters for that employee. Expired entries are ignored and replaced on the next failure.
+
+## ADR-019: Visiting employees in the weekly schedule (2026-11-29)
+
+A visiting employee appears on the host store's roster for weeks their active host-store shift overlaps. The additional 24 hours used to evaluate rest apply only after the roster is established.
+
+A store manager can see the original leave type when the employee is within their existing management scope. For other visiting employees on the roster, the manager sees the approved absence dates and only the categories `vacation` or `absence_redacted`. This uses the same employee scope predicate as other managerial operations.
+
+## ADR-020: XLSX dependency for employee imports (2026-11-29)
+
+Template download and employee import depend on a domain protocol for workbook generation and parsing. FastAPI supplies the existing infrastructure module as the implementation. This keeps OOXML handling and its validation limits in one place and removes the application layer's dependency on infrastructure.
