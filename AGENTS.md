@@ -38,11 +38,14 @@
   - **禁止整文件读取** `contracts/openapi.json` 或 `frontend/src/api/generated/schema.d.ts`，一律用 `rg` 精准定位目标接口/类型片段；
   - 对大源码文件先检索行号再局部读取；
   - 机器能查的交给本地脚本（`sync-contracts.ps1` / `quality-gate.ps1`），绝不靠人工肉眼多轮试错；
+  - 修改双语文案后用本地一行脚本校验 `zh-CN.json` / `es-ES.json` 键名 100% 齐平，再进浏览器单次脚本断言 + 最小截图验收；
+  - 仅改单端代码做 Docker 验收时一律加 `--no-deps`（避免连带重构建另一端耗尽时间与日志上下文）；
   - 浏览器验收优先 DOM/接口断言 + 最多 1 张关键截图，仅大改版或修移动端溢出时做双语 × 双视口全套截屏。
 - **里程碑换新会话**：每完成一个阶段性交付或 `git commit` 后，更新 `SESSION_STATE.md` 并主动提醒开新会话。
 
 ## 5. 常用本地命令（PowerShell，仓库根目录）
 - 同步契约（后端改完必跑）：`.\scripts\sync-contracts.ps1`
 - 全量质量门禁：`.\scripts\quality-gate.ps1`（支持 `-Scope backend` / `-Scope frontend` / `-Scope all`）
+- 仅重建前端容器验证：`docker compose up -d --build --no-deps frontend`
 - 前端生产构建：`cd frontend; npm run build`
 - 后端单独测试：`cd backend; .\.venv\Scripts\python.exe -m pytest -q`

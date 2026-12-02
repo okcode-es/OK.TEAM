@@ -28,3 +28,7 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# Promo Studio
+.env.promo
+tools/promo-studio/output/

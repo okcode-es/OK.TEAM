@@ -5,7 +5,7 @@ description: >-
   在开发任何前端页面、组件、表单、表格、排班/缺勤时间轴、员工档案、双语文案或公用平板打卡终端前必须加载。
 ---
 
-# okTeam UI Craft Specification (v2.1 — Enterprise Breathing Room + Personio Layout + Light Enterprise Palette)
+# okTeam UI Craft Specification (v2.2 — Enterprise Breathing Room + Anti-AI-Slop Polish + Light Enterprise Palette)
 
 面向西班牙华人企业主、店长与员工的极简中文体验 + 100% 西班牙劳动法合规输出。采用 **Personio 级企业布局架构与舒展的“企业级呼吸感”留白节奏**，搭配 **okTeam 专业浅色企业风配色体系**，追求高对比度、层次清晰、零暗黑沉重感、零装饰噪音的生产力工具质感。
 
@@ -38,6 +38,18 @@ description: >-
   - 禁止使用 Emoji 作为功能图标（统一使用 `lucide-react` 16px/20px 细线图标）。
   - 禁止重阴影与超过 1 层阴影嵌套（卡片仅限极柔弥散 `shadow-[0_2px_12px_rgba(15,23,42,0.04)]`，Popovers/Drawers/Dialogs 仅限单层柔和阴影）。
   - 禁止向界面透出任何原始后端英文异常或 JS 堆栈（所有异常必须走 `errorTranslator.ts` 与全局 `ErrorBoundary`）。
+
+## 1.5 商业级去 AI 味与组件统一铁律（v2.3）
+- **操作反馈全局悬浮 Toast vs 常驻提示左竖条克制卡（严禁彩色整行横幅）**：
+  - **A 类（操作结果反馈：保存成功、补卡提交、审批通过、导出完成、接口报错等）**：**严禁**插入页面流内撑开布局或使用绿/红整行底色横幅。全站统一通过 `src/lib/toast.ts` + 根组件 `<Toaster />` 弹出**纯白悬浮卡片**（`bg-white border border-slate-200/80 shadow-lg rounded-xl` + 左侧翡翠绿/玫瑰红/琥珀黄/钴蓝微图标 + `text-slate-900 text-sm font-medium`），3–4 秒自动消失且支持点击关闭。
+  - **B 类（必须常驻页面的业务/合规提示或表单阻断提示：劳动法预警、冻结提醒、表单校验摘要等）**：**严禁**使用彩色全边框（`border-emerald/rose/amber/blue-200`）+ 大面积彩色底（`bg-*-50`）。统一使用 `<InlineNotice tone="info|warning|danger|success" />`（纯白/微灰卡片 + 左侧 `3px` 语义色竖条 + 柔和圆形小图标 + `text-slate-700` 正文）。
+- **单一全局入口 + 克制顶栏**：全局快捷打卡全站仅保留左侧边栏底部的深色迷你打卡条（内嵌 `MapPin` / `Laptop` 到店/远程切换图标与悬停提示），**严禁在顶栏与侧栏重复堆叠打卡控件**；顶栏右侧仅保留低饱和浅灰分段语言切换（**严禁使用高饱和亮蓝底色**）与用户头像下拉菜单，防止中屏裁切。
+- **拒绝“彩色气泡墙”与孤立大号 `0`**：状态分布列表（如 `Who's in`）严禁使用带边框彩色文字胶囊与孤立大号黑字 `0`；统一采用 `divide-y divide-slate-100` 极简双行列表——左侧柔和浅灰圆圈（`w-8 h-8 rounded-full bg-slate-50`）内嵌 `8px` 语义实心圆点，中间加粗状态名 + 浅灰人数（`1 人` / `无人` / `1 empleado` / `Nadie`），右侧仅在 `count > 0` 时展示重叠圆形头像与浅灰 `+N`，人数为 `0` 时右侧彻底留白。
+- **双视角组件复用与主次分层**：同一业务模块（如节假日列表 `HolidayListCard`）在管理员与员工工作台必须复用同一组件，严禁手写两套割裂样式；日期徽章必须拉出主次（仅最近第 1 条用企业钴蓝实心 `bg-blue-600 text-white rounded-xl`，其余用柔和浅灰 `bg-slate-100 text-slate-700`），右侧配浅灰圆角倒计时胶囊（`tabular-nums`）。
+- **释放首屏高度**：工作台轻量筛选器（门店 / 部门下拉框）直接并入问候语行右侧与视角切换器对齐，严禁在页面正中横亘整条大白框搜索条割裂首屏。
+- **全站统一无头像占位规则（`UserAvatar`）**：中文/CJK 姓名**仅显示首字姓氏**（如 `林小红` → `林`，严禁截断为 `林小`）；纯拉丁字母姓名显示名与姓首字母（如 `Carlos Manager` → `CM`）。
+- **零英文合规预警泄露 + 西语日期规范**：后端生成的劳动法预警、考勤修正等通知文案在前端渲染前必须经统一双语翻译器（`notificationTranslator.ts`）映射至 `zh-CN` / `es-ES` i18n 并设安全兜底；西语长日期严禁使用 CSS `capitalize`（会导致 `De Diciembre De`），须用 `capitalizeFirstLetter()` 仅首字母大写（`Martes, 1 de diciembre de 2026`）；西语档案/列表短日期统一用 `formatIsoDateLocale()` 输出 **`DD/MM/YYYY`**。
+- **既有达标页保护**：做局部 UI 精修时严禁顺手改动非目标已达标页面（如 `Organización`、`Perfil público`）的卡片圆角、表格行高与呼吸感，公共视觉改进通过共享原子组件自然继承。
 
 ## 2. 五套标准页面母版骨架
 所有核心页面必须严格归入以下 5 套标准母版之一：

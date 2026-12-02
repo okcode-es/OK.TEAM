@@ -1,4 +1,20 @@
-# okTeam handoff — topbar/dashboard/avatar polish & weekly roster reads
+# okTeam handoff — manual-day review, global toast system & promo studio
+
+## Manual-Day Approval Flow, Incomplete Profile Filter & Global Toast Unification (2026-12-02)
+
+- **Manual-Day Pending Review Enforcement** (`backend/app/application/attendance.py`, `backend/app/interfaces/api/attendance.py`, `backend/tests/test_phase5e_workflows_and_reports.py`):
+  - `POST /api/v1/attendance/manual-day` now queries `AttendanceDayReviewRepository` (tenant-scoped) to reject edits on already-approved days with `409 Conflict`.
+  - Submissions by `employee` or self-submitted by `store_manager` always enter `pending` day review instead of auto-approving, returning `approval_status` and `review_status` in `RecordManualDayResponse`.
+- **Incomplete Employee Profile Filter** (`backend/app/application/employees.py`, `backend/app/interfaces/api/employees.py`):
+  - `GET /api/v1/employees` accepts `incomplete_only: bool = False`, reusing existing tenant/store/department RBAC scoping and checking encrypted field presence (`nie_dni_enc`, `naf_enc`, `iban_enc`) without decrypting PII.
+  - Synchronized `contracts/openapi.json` and `frontend/src/api/generated/schema.d.ts` via `.\scripts\sync-contracts.ps1`.
+- **Global Feedback & Locale Formatting Unification** (`frontend/src/components/ui/Toaster.tsx`, `frontend/src/components/ui/inline-notice.tsx`, `frontend/src/lib/toast.ts`, `frontend/src/lib/spain.ts`, `frontend/src/app/App.tsx`, feature pages & `frontend/src/i18n/locales/{zh-CN,es-ES}.json`):
+  - Replaced scattered page-level status banners with a shared global `Toaster` + `InlineNotice` pattern across core pages.
+  - Consolidated locale formatting helpers in `lib/spain.ts` (`extractInitials`, `capitalizeFirstLetter`, `formatIsoDateLocale`) and kept `zh-CN.json` / `es-ES.json` at `1128 / 1128` keys.
+- **Guardrails & Promo Studio Tooling** (`.ai/skills/okteam-ui-craft/SKILL.md`, `AGENTS.md`, `GEMINI.md`, `.gitignore`, `tools/promo-studio/`):
+  - Persisted v2.2 anti-AI-slop UI rules and token-saving execution guardrails.
+  - Added `tools/promo-studio/` (Playwright + FFmpeg promo video capture scripts); `.env.promo` and `tools/promo-studio/output/` are gitignored.
+- **Verification**: `.\scripts\sync-contracts.ps1`, `.\scripts\quality-gate.ps1 -Scope all` (domain purity 17 files, ruff, mypy 67 files, 152 backend tests, `tsc --noEmit`, `eslint` 0 errors), and i18n parity (`1128/1128`) all passed on 2026-12-02.
 
 ## Targeted UI De-AI Polish & Style Unification (2026-12-01)
 
