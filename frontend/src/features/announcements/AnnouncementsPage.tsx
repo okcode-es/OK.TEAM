@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
-  CheckCircle2,
   Megaphone,
   Paperclip,
   Pin,
@@ -25,6 +24,7 @@ import type {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -46,6 +46,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/AuthContext'
 import { formatUtcDateTime, isImeComposing } from '@/lib/ime'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 export function AnnouncementsPage() {
@@ -61,7 +62,6 @@ export function AnnouncementsPage() {
   const [stores, setStores] = useState<StoreResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
-  const [noticeBanner, setNoticeBanner] = useState<string | null>(null)
 
   // Publish Sheet
   const [publishOpen, setPublishOpen] = useState(false)
@@ -173,7 +173,7 @@ export function AnnouncementsPage() {
       setPubBody('')
       setPubDeptScope('')
       setPubFile(null)
-      setNoticeBanner(t('announcements.publishSuccess'))
+      toast.success(t('announcements.publishSuccess'))
       await loadData()
     } catch (err) {
       setPublishError(extractApiError(err, t('errors.GENERIC')))
@@ -184,7 +184,6 @@ export function AnnouncementsPage() {
 
   const handleAcknowledge = async (annId: string) => {
     setAckBusy(true)
-    setNoticeBanner(null)
     try {
       const res = await apiClient.POST(
         '/api/v1/announcements/{announcement_id}/acknowledge',
@@ -193,10 +192,10 @@ export function AnnouncementsPage() {
         },
       )
       if (res.error) {
-        setErrorBanner(extractApiError(res.error, t('common.error')))
+        toast.error(extractApiError(res.error, t('common.error')))
         return
       }
-      setNoticeBanner(t('announcements.acknowledgedSuccess'))
+      toast.success(t('announcements.acknowledgedSuccess'))
       await loadData()
       const detailRes = await apiClient.GET(
         '/api/v1/announcements/{announcement_id}',
@@ -254,22 +253,10 @@ export function AnnouncementsPage() {
         )}
       </div>
 
-      {noticeBanner && (
-        <div
-          role="status"
-          className="rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-700"
-        >
-          {noticeBanner}
-        </div>
-      )}
-
       {errorBanner && (
-        <div
-          role="alert"
-          className="rounded-md border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-700"
-        >
+        <InlineNotice tone="danger" role="alert">
           {errorBanner}
-        </div>
+        </InlineNotice>
       )}
 
       {/* Category Tabs */}
@@ -405,12 +392,9 @@ export function AnnouncementsPage() {
             className="mt-4 space-y-4 px-4"
           >
             {publishError && (
-              <div
-                role="alert"
-                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert">
                 {publishError}
-              </div>
+              </InlineNotice>
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -596,10 +580,9 @@ export function AnnouncementsPage() {
               {selected.requires_acknowledgement && (
                 <div className="space-y-2">
                   {selected.acknowledged_by_self ? (
-                    <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
-                      <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{t('announcements.alreadyAcknowledged')}</span>
-                    </div>
+                    <InlineNotice tone="success">
+                      {t('announcements.alreadyAcknowledged')}
+                    </InlineNotice>
                   ) : (
                     <Button
                       type="button"

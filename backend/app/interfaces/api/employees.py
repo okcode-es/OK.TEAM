@@ -392,12 +392,14 @@ async def list_employees(
     storage: Annotated[DocumentStoragePort, Depends(get_document_storage)],
     store_id: Annotated[UUID | None, Query()] = None,
     employment_status: Annotated[EmploymentStatus | None, Query(alias="status")] = None,
+    incomplete_only: Annotated[bool, Query()] = False,
 ) -> EmployeeListResponse:
     use_case = ListEmployeesUseCase(employee_repo)
     items = await use_case.execute(
         principal,
         store_id=store_id,
         status=employment_status,
+        incomplete_only=incomplete_only,
     )
     responses = [
         EmployeeResponse.from_domain(

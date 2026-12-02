@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { AlertCircle, CalendarPlus, Upload } from 'lucide-react'
+import { CalendarPlus, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   apiClient,
@@ -10,6 +10,7 @@ import {
 } from '@/api/client'
 import type { EmployeeResponse, LeaveType } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -198,11 +199,7 @@ export function AssignLeaveSheet({
           className="flex-1 space-y-4 overflow-y-auto px-6 py-4"
         >
           {(missingFields.length > 0 || dateOrderError) && (
-            <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              <AlertCircle
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
-                aria-hidden="true"
-              />
+            <InlineNotice tone="warning">
               <div className="space-y-0.5">
                 {missingFields.length > 0 && (
                   <div>
@@ -219,7 +216,7 @@ export function AssignLeaveSheet({
                   </div>
                 )}
               </div>
-            </div>
+            </InlineNotice>
           )}
 
           <div className="space-y-1.5">
@@ -374,12 +371,9 @@ export function AssignLeaveSheet({
           )}
 
           {apiError && (
-            <div
-              role="alert"
-              className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-            >
+            <InlineNotice tone="danger" role="alert">
               {apiError}
-            </div>
+            </InlineNotice>
           )}
 
           <Separator />

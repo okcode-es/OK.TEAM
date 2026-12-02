@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, LogOut, UserRound, X } from 'lucide-react'
+import { ChevronDown, LogOut, UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { UserAvatar } from '@/components/common/UserAvatar'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -14,7 +14,7 @@ interface QuickClockBarProps {
 export function QuickClockBar({ onOpenProfile }: QuickClockBarProps) {
   const { t, i18n } = useTranslation()
   const { activeTenant, signOut } = useAuth()
-  const { employee, error: clockError, clearError } = useClockState()
+  const { employee } = useClockState()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
@@ -47,24 +47,6 @@ export function QuickClockBar({ onOpenProfile }: QuickClockBarProps) {
 
   return (
     <div className="relative flex shrink-0 items-center gap-3">
-      {clockError && (
-        <div
-          role="alert"
-          aria-live="polite"
-          className="fixed top-14 right-4 z-50 flex max-w-sm items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 shadow-sm"
-        >
-          <span className="flex-1">{clockError}</span>
-          <button
-            type="button"
-            onClick={clearError}
-            aria-label={t('common.close')}
-            className="shrink-0 text-rose-500 hover:text-rose-800"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
       {/* Low-Key Segmented Language Switcher */}
       <div
         className="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-slate-900 p-0.5 lg:border lg:border-slate-200/80 lg:bg-slate-100/90"

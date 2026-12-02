@@ -17,6 +17,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { UserAvatar } from '@/components/common/UserAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -27,6 +28,7 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isImeComposing } from '@/lib/ime'
+import { capitalizeFirstLetter } from '@/lib/spain'
 import { cn } from '@/lib/utils'
 
 interface TeamCalendarGanttProps {
@@ -160,15 +162,16 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
         last.count += 1
       } else {
         const dt = new Date(`${dIso}T12:00:00Z`)
-        const label = new Intl.DateTimeFormat(locale, {
+        const rawLabel = new Intl.DateTimeFormat(locale, {
           month: 'long',
           year: 'numeric',
         }).format(dt)
+        const label = isEs ? capitalizeFirstLetter(rawLabel) : rawLabel
         groups.push({ key, label, count: 1 })
       }
     }
     return groups
-  }, [days, locale])
+  }, [days, locale, isEs])
 
   const weekGroups = useMemo(() => {
     const groups: Array<{ key: string; label: string; count: number }> = []
@@ -235,7 +238,7 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
-            <span className="px-2.5 text-xs font-semibold text-slate-800 capitalize tabular-nums">
+            <span className="px-2.5 text-xs font-semibold text-slate-800 tabular-nums">
               {fromDate.slice(0, 7)}
               {spanMonths === 2 ? ` → ${toDate.slice(0, 7)}` : ''}
             </span>
@@ -343,12 +346,9 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700"
-        >
+        <InlineNotice tone="danger" role="alert">
           {error}
-        </div>
+        </InlineNotice>
       )}
 
       {loading ? (
@@ -385,7 +385,7 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
                     <div
                       key={mg.key}
                       style={{ width: `${mg.count * DAY_COL_WIDTH}px` }}
-                      className="border-r border-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 capitalize"
+                      className="border-r border-slate-200 px-3 py-2 text-xs font-semibold text-slate-800"
                     >
                       {mg.label}
                     </div>

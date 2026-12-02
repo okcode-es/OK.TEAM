@@ -46,6 +46,7 @@ import { UserAvatar } from '@/components/common/UserAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -163,6 +164,7 @@ export function EmployeesPage() {
   const [departmentFilter, setDepartmentFilter] = useState<string>()
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [contractFilter, setContractFilter] = useState<string>('all')
+  const [incompleteOnly, setIncompleteOnly] = useState<boolean>(false)
 
   const [filterPanelOpen, setFilterPanelOpen] = useState(false)
   const [columnsPanelOpen, setColumnsPanelOpen] = useState(false)
@@ -259,6 +261,14 @@ export function EmployeesPage() {
       if (contractFilter !== 'all' && item.contract_type !== contractFilter) {
         return false
       }
+      if (
+        incompleteOnly &&
+        item.has_nie_dni &&
+        item.has_naf &&
+        item.has_iban
+      ) {
+        return false
+      }
       if (!q) return true
       return (
         item.full_name.toLowerCase().includes(q) ||
@@ -276,13 +286,23 @@ export function EmployeesPage() {
     departmentFilter,
     statusFilter,
     contractFilter,
+    incompleteOnly,
   ])
+
+  const incompleteCount = useMemo(
+    () =>
+      employees.filter(
+        (item) => !item.has_nie_dni || !item.has_naf || !item.has_iban,
+      ).length,
+    [employees],
+  )
 
   const activeFiltersCount =
     (storeFilter !== 'all' ? 1 : 0) +
     (departmentFilter !== undefined ? 1 : 0) +
     (statusFilter !== 'all' ? 1 : 0) +
-    (contractFilter !== 'all' ? 1 : 0)
+    (contractFilter !== 'all' ? 1 : 0) +
+    (incompleteOnly ? 1 : 0)
 
   const formatCount = new Intl.NumberFormat(locale).format
   const employeeCountLabel =
@@ -298,6 +318,7 @@ export function EmployeesPage() {
     setDepartmentFilter(undefined)
     setStatusFilter('all')
     setContractFilter('all')
+    setIncompleteOnly(false)
     setSearchQuery('')
   }
 
@@ -688,12 +709,9 @@ export function EmployeesPage() {
       </div>
 
       {errorBanner && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-        >
+        <InlineNotice tone="danger" role="alert">
           {errorBanner}
-        </div>
+        </InlineNotice>
       )}
 
       {/* List-specific Toolbar (hidden in Org Chart tab and simplified for employee Public Directory) */}
@@ -966,6 +984,26 @@ export function EmployeesPage() {
                 </SelectContent>
               </Select>
             </div>
+
+            <div className="sm:col-span-4">
+              <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs transition-colors hover:bg-slate-100/70">
+                <Checkbox
+                  checked={incompleteOnly}
+                  onCheckedChange={(checked) =>
+                    setIncompleteOnly(Boolean(checked))
+                  }
+                />
+                <span className="font-medium text-slate-800">
+                  {t('employees.filterIncompleteOnly')}
+                </span>
+                <span className="text-slate-500">
+                  ({t('employees.filterIncompleteOnlyHint')})
+                </span>
+                <span className="ml-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200/80 tabular-nums">
+                  {formatCount(incompleteCount)}
+                </span>
+              </label>
+            </div>
           </div>
         )}
 
@@ -1038,6 +1076,21 @@ export function EmployeesPage() {
                   type="button"
                   onClick={() => setContractFilter('all')}
                   aria-label="Remove contract filter"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </Badge>
+            )}
+            {incompleteOnly && (
+              <Badge
+                variant="outline"
+                className="gap-1 border-amber-200 bg-amber-50 text-xs text-amber-800"
+              >
+                <span>{t('employees.filterIncompleteChip')}</span>
+                <button
+                  type="button"
+                  onClick={() => setIncompleteOnly(false)}
+                  aria-label="Remove incomplete profile filter"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -1333,12 +1386,9 @@ export function EmployeesPage() {
             className="flex-1 space-y-5 overflow-y-auto p-6"
           >
             {drawerError && (
-              <div
-                role="alert"
-                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert">
                 {drawerError}
-              </div>
+              </InlineNotice>
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

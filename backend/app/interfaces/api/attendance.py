@@ -110,6 +110,8 @@ class RecordManualDayResponse(BaseModel):
     employee_name: str
     store_id: UUID
     store_name: str
+    approval_status: Literal["pending", "approved"] = "approved"
+    review_status: AttendanceDayReviewStatus | None = None
 
 
 class AppendCorrectionRequest(BaseModel):
@@ -451,6 +453,9 @@ async def record_manual_attendance_day(
     store_repo: Annotated[StoreRepository, Depends(get_store_repository)],
     payroll_repo: Annotated[PayrollClosingRepository, Depends(get_payroll_closing_repository)],
     policy_repo: Annotated[BreakPolicyRepository, Depends(get_break_policy_repository)],
+    day_review_repo: Annotated[
+        AttendanceDayReviewRepository, Depends(get_attendance_day_review_repository)
+    ],
     commit: Annotated[CommitFn, Depends(get_commit_fn)],
     now_utc: Annotated[datetime, Depends(get_utc_now)],
 ) -> RecordManualDayResponse:
@@ -461,6 +466,7 @@ async def record_manual_attendance_day(
         utc_now=lambda: now_utc,
         payroll_repo=payroll_repo,
         policy_repo=policy_repo,
+        day_review_repo=day_review_repo,
     ).execute(
         principal,
         RecordManualDayCommand(
@@ -482,6 +488,8 @@ async def record_manual_attendance_day(
         employee_name=result.employee.preferred_name or result.employee.full_name,
         store_id=result.store.id,
         store_name=result.store.name,
+        approval_status=result.approval_status,
+        review_status=result.review_status,
     )
 
 

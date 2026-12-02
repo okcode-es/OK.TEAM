@@ -3546,6 +3546,13 @@ export interface components {
             store_id: string;
             /** Store Name */
             store_name: string;
+            /**
+             * Approval Status
+             * @default approved
+             * @enum {string}
+             */
+            approval_status: "pending" | "approved";
+            review_status?: components["schemas"]["AttendanceDayReviewStatus"] | null;
         };
         /** ReopenMonthlyClosingRequest */
         ReopenMonthlyClosingRequest: {
@@ -4851,6 +4858,7 @@ export interface operations {
             query?: {
                 store_id?: string | null;
                 status?: components["schemas"]["EmploymentStatus"] | null;
+                incomplete_only?: boolean;
             };
             header?: {
                 "X-Tenant-Id"?: string | null;

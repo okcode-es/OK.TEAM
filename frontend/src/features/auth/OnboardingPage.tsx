@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { apiClient, extractApiError } from '@/api/client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import {
   Card,
   CardContent,
@@ -109,12 +110,9 @@ export function OnboardingPage() {
 
           <CardContent>
             {errorMessage && (
-              <div
-                role="alert"
-                className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert" className="mb-4">
                 {errorMessage}
-              </div>
+              </InlineNotice>
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">

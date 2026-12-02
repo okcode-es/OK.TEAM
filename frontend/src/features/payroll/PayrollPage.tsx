@@ -56,6 +56,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -846,12 +847,9 @@ export function PayrollPage({ onNavigate }: PayrollPageProps) {
       )}
 
       {errorBanner && (
-        <div
-          role="alert"
-          className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
-        >
+        <InlineNotice tone="danger" role="alert">
           {errorBanner}
-        </div>
+        </InlineNotice>
       )}
 
       {/* 4-Card KPI Strip */}
@@ -993,12 +991,11 @@ export function PayrollPage({ onNavigate }: PayrollPageProps) {
 
       {/* Reopen Audit Banner */}
       {isReopened && existingClosing?.reopen_reason && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-          <div className="flex items-center gap-2 font-medium">
-            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('payroll.banners.reopenAuditTitle')}</span>
-          </div>
-          <p className="mt-1 text-xs tabular-nums">
+        <InlineNotice
+          tone="warning"
+          title={t('payroll.banners.reopenAuditTitle')}
+        >
+          <span className="tabular-nums">
             {t('payroll.banners.reopenAuditMeta', {
               time: existingClosing.reopened_at_utc
                 ? formatUtcDateTime(
@@ -1009,8 +1006,8 @@ export function PayrollPage({ onNavigate }: PayrollPageProps) {
                 : '-',
               reason: existingClosing.reopen_reason,
             })}
-          </p>
-        </div>
+          </span>
+        </InlineNotice>
       )}
 
       {/* Readiness Blockers Card */}
@@ -1135,15 +1132,14 @@ export function PayrollPage({ onNavigate }: PayrollPageProps) {
 
       {/* Legal Alerts Summary Banner */}
       {(kpis.totalWarnings > 0 || kpis.totalViolations > 0) && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 tabular-nums">
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
+        <InlineNotice tone="warning">
+          <span className="tabular-nums">
             {t('payroll.banners.alertsTitle', {
               warnings: kpis.totalWarnings,
               violations: kpis.totalViolations,
             })}
           </span>
-        </div>
+        </InlineNotice>
       )}
 
       {/* Full-Width TanStack Table */}
@@ -1222,12 +1218,9 @@ export function PayrollPage({ onNavigate }: PayrollPageProps) {
 
               <div className="mt-4 space-y-4 px-4 text-sm">
                 {sheetError && (
-                  <div
-                    role="alert"
-                    className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-                  >
+                  <InlineNotice tone="danger" role="alert">
                     {sheetError}
-                  </div>
+                  </InlineNotice>
                 )}
 
                 <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
@@ -1520,12 +1513,9 @@ export function PayrollPage({ onNavigate }: PayrollPageProps) {
             className="space-y-4"
           >
             {reopenError && (
-              <div
-                role="alert"
-                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert">
                 {reopenError}
-              </div>
+              </InlineNotice>
             )}
 
             <div className="space-y-1.5">

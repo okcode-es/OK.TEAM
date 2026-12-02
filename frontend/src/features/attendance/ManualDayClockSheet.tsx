@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { AlertCircle, Clock } from 'lucide-react'
+import { Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiClient, extractApiError } from '@/api/client'
 import type { EmployeeResponse, WorkMode } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { EmployeeCombobox } from '@/components/EmployeeCombobox'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -25,6 +26,7 @@ import {
 } from '@/components/ui/sheet'
 import { useClockState } from '@/features/clock/ClockStateContext'
 import { isImeComposing } from '@/lib/ime'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 interface ManualDayClockSheetProps {
@@ -34,7 +36,7 @@ interface ManualDayClockSheetProps {
   canSelectEmployee?: boolean
   defaultEmployeeId?: string
   defaultDate?: string
-  onSuccess?: () => void | Promise<void>
+  onSuccess?: (approvalStatus?: 'pending' | 'approved') => void | Promise<void>
 }
 
 function parseTimeToMinutes(value: string): number | null {
@@ -262,11 +264,17 @@ export function ManualDayClockSheet({
         setApiError(extractApiError(res.error, t('errors.GENERIC')))
         return
       }
+      const approvalStatus = res.data.approval_status ?? 'pending'
       onOpenChange(false)
       setSubmitAttempted(false)
       setNote('')
+      toast.success(
+        approvalStatus === 'pending'
+          ? t('attendance.manualDay.submittedPendingToast')
+          : t('attendance.manualDay.savedApprovedToast'),
+      )
       await refreshClockState()
-      await onSuccess?.()
+      await onSuccess?.(approvalStatus)
     } catch (err) {
       setApiError(extractApiError(err, t('errors.GENERIC')))
     } finally {
@@ -304,32 +312,26 @@ export function ManualDayClockSheet({
           onSubmit={(e) => void handleSubmit(e)}
           className="mt-4 space-y-4 px-4"
         >
+          {isTargetSelf && (
+            <InlineNotice tone="info">
+              {t('attendance.manualDay.approvalNotice')}
+            </InlineNotice>
+          )}
+
           {hasOpenShiftToday && (
-            <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              <AlertCircle
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
-                aria-hidden="true"
-              />
-              <span>
-                {isEs
-                  ? 'Ya tiene un turno abierto hoy. Para modificarlo, finalice la jornada actual o use una corrección de fichaje.'
-                  : '今日已有进行中的打卡班次，请先在工作台结束当前班次，或前往考勤台账发起补卡修正。'}
-              </span>
-            </div>
+            <InlineNotice tone="warning">
+              {isEs
+                ? 'Ya tiene un turno abierto hoy. Para modificarlo, finalice la jornada actual o use una corrección de fichaje.'
+                : '今日已有进行中的打卡班次，请先在工作台结束当前班次，或前往考勤台账发起补卡修正。'}
+            </InlineNotice>
           )}
 
           {missingFieldLabels.length > 0 && (
-            <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              <AlertCircle
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
-                aria-hidden="true"
-              />
-              <span>
-                {t('attendance.manualDay.validation.missingGuidance', {
-                  fields: missingFieldLabels.join(isEs ? ', ' : '、'),
-                })}
-              </span>
-            </div>
+            <InlineNotice tone="warning">
+              {t('attendance.manualDay.validation.missingGuidance', {
+                fields: missingFieldLabels.join(isEs ? ', ' : '、'),
+              })}
+            </InlineNotice>
           )}
 
           {canSelectEmployee && employees.length > 0 && (
@@ -531,28 +533,23 @@ export function ManualDayClockSheet({
 
           <div ref={errorBoxRef} className="space-y-2">
             {submitAttempted && hasValidationErrors && (
-              <div
+              <InlineNotice
+                tone="danger"
                 role="alert"
-                className="space-y-1 rounded-md border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700"
+                title={t('attendance.manualDay.validation.summaryTitle')}
               >
-                <div className="font-semibold">
-                  {t('attendance.manualDay.validation.summaryTitle')}
-                </div>
                 <ul className="list-inside list-disc space-y-0.5">
                   {validationErrorItems.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
-              </div>
+              </InlineNotice>
             )}
 
             {apiError && (
-              <div
-                role="alert"
-                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert">
                 {apiError}
-              </div>
+              </InlineNotice>
             )}
           </div>
 

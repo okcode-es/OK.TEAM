@@ -10,6 +10,7 @@ import {
 import type { BulkImportResponse } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -161,12 +162,9 @@ export function BulkImportSheet({
           </div>
 
           {errorMsg && (
-            <div
-              role="alert"
-              className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-            >
+            <InlineNotice tone="danger" role="alert">
               {errorMsg}
-            </div>
+            </InlineNotice>
           )}
 
           {result && (

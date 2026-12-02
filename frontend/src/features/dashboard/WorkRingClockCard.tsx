@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CalendarPlus, Clock, Coffee, Laptop, MapPin, Pause, Play, Square, X } from 'lucide-react'
+import { CalendarPlus, Clock, Coffee, Laptop, MapPin, Pause, Play, Square } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TodayClockSegmentResponse, WorkMode } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
@@ -105,15 +105,11 @@ export function WorkRingClockCard() {
     hasEmployeeProfile,
     clockState,
     clockBusy,
-    error: clockError,
-    clearError,
     workMode,
     setWorkMode,
     liveWorkedMinutes,
     liveBreakMinutes,
     autoBreakRemainingSeconds,
-    autoBreakCompleted,
-    clearAutoBreakCompleted,
     performClockAction,
   } = useClockState()
 
@@ -121,9 +117,6 @@ export function WorkRingClockCard() {
   const isEs = locale.startsWith('es')
   const timeZone = 'Europe/Madrid'
   const [manualOpen, setManualOpen] = useState(false)
-  const [manualSuccessNotice, setManualSuccessNotice] = useState<string | null>(
-    null,
-  )
 
   const status = clockState?.status ?? 'not_clocked_in'
   const isWorking = status === 'working' || status === 'remote'
@@ -225,62 +218,6 @@ export function WorkRingClockCard() {
       </CardHeader>
 
       <CardContent className="space-y-4 px-6">
-        {clockError && (
-          <div
-            role="alert"
-            aria-live="polite"
-            className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-          >
-            <span className="flex-1">{clockError}</span>
-            <button
-              type="button"
-              onClick={clearError}
-              aria-label={t('common.close')}
-              className="shrink-0 text-rose-500 hover:text-rose-800"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
-        {autoBreakCompleted && (
-          <div
-            role="status"
-            className="flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800"
-          >
-            <span>
-              {isEs
-                ? 'Descanso finalizado automáticamente. Jornada reanudada.'
-                : '预设休息时间已到，系统已自动结束休息并恢复工作计时。'}
-            </span>
-            <button
-              type="button"
-              onClick={clearAutoBreakCompleted}
-              aria-label={t('common.close')}
-              className="shrink-0 text-sky-600 hover:text-sky-900"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
-        {manualSuccessNotice && (
-          <div
-            role="status"
-            className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
-          >
-            <span>{manualSuccessNotice}</span>
-            <button
-              type="button"
-              onClick={() => setManualSuccessNotice(null)}
-              aria-label={t('common.close')}
-              className="shrink-0 text-emerald-600 hover:text-emerald-900"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
         {effectiveRuleSummary && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-1.5 text-[11px] text-slate-600">
             <span className="flex items-center gap-1.5">
@@ -495,13 +432,6 @@ export function WorkRingClockCard() {
       <ManualDayClockSheet
         open={manualOpen}
         onOpenChange={setManualOpen}
-        onSuccess={() => {
-          setManualSuccessNotice(
-            isEs
-              ? 'Jornada registrada correctamente.'
-              : '整日工时补录已保存并更新台账。',
-          )
-        }}
       />
     </Card>
   )

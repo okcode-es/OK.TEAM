@@ -121,6 +121,11 @@ class UpdateEmployeeCommand:
     naf: str | None = field(default=None, repr=False)
 
 
+def _is_incomplete_profile(emp: Employee) -> bool:
+    """True when statutory HR onboarding/payroll identifiers (NIE/DNI, NAF, or IBAN) are missing."""
+    return emp.nie_dni_enc is None or emp.naf_enc is None or emp.iban_enc is None
+
+
 class ListEmployeesUseCase:
     def __init__(self, employee_repo: EmployeeRepository) -> None:
         self._employee_repo = employee_repo
@@ -131,13 +136,15 @@ class ListEmployeesUseCase:
         *,
         store_id: UUID | None = None,
         status: EmploymentStatus | None = None,
+        incomplete_only: bool = False,
     ) -> list[Employee]:
         if principal.role in TENANT_WIDE_ROLES:
-            return await self._employee_repo.list_by_tenant(
+            emps = await self._employee_repo.list_by_tenant(
                 principal.tenant_id,
                 store_id=store_id,
                 status=status,
             )
+            return [e for e in emps if _is_incomplete_profile(e)] if incomplete_only else emps
 
         if principal.role == UserRole.STORE_MANAGER:
             if store_id is not None and store_id not in principal.store_ids:
@@ -154,13 +161,19 @@ class ListEmployeesUseCase:
                 store_id=store_id,
                 status=status,
             )
-            return [e for e in emps if principal.can_manage_employee(e)]
+            scoped = [e for e in emps if principal.can_manage_employee(e)]
+            return [e for e in scoped if _is_incomplete_profile(e)] if incomplete_only else scoped
 
-        return await self._employee_repo.list_by_tenant(
+        self_emps = await self._employee_repo.list_by_tenant(
             principal.tenant_id,
             only_user_id=principal.user_id,
             store_id=store_id,
             status=status,
+        )
+        return (
+            [e for e in self_emps if _is_incomplete_profile(e)]
+            if incomplete_only
+            else self_emps
         )
 
 

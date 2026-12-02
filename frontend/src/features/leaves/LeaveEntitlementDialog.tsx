@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { AlertCircle, CalendarCog, History } from 'lucide-react'
+import { CalendarCog, History } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiClient, extractApiError } from '@/api/client'
 import type {
@@ -9,6 +9,7 @@ import type {
 } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -399,7 +400,7 @@ export function LeaveEntitlementDialog({
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg border border-blue-200 bg-blue-50/60 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center justify-between rounded-xl border border-slate-200/80 border-l-[3px] border-l-[#2563EB] bg-slate-50/70 px-3.5 py-2.5 text-xs">
             <span className="font-medium text-slate-700">
               {isEs ? 'Total asignado previsto' : '调整后总可用额度'}
             </span>
@@ -440,33 +441,29 @@ export function LeaveEntitlementDialog({
           </div>
 
           {submitAttempted && invalidBaseDays && (
-            <div className="flex items-center gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                {isEs
-                  ? 'La base anual no puede ser inferior a 30 días (Art. 38 ET).'
-                  : '基础年假天数不得低于 30 天（西班牙《工人法》Art. 38）。'}
-              </span>
-            </div>
+            <InlineNotice tone="danger" role="alert">
+              {isEs
+                ? 'La base anual no puede ser inferior a 30 días (Art. 38 ET).'
+                : '基础年假天数不得低于 30 天（西班牙《工人法》Art. 38）。'}
+            </InlineNotice>
           )}
 
           {(currentLoadError || apiError) && (
-            <div
-              role="alert"
-              className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-            >
-              {currentLoadError || apiError}
-              {currentLoadError && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setLoadAttempt((attempt) => attempt + 1)}
-                >
-                  {isEs ? 'Reintentar' : '重试'}
-                </Button>
-              )}
-            </div>
+            <InlineNotice tone="danger" role="alert">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>{currentLoadError || apiError}</span>
+                {currentLoadError && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+                  >
+                    {isEs ? 'Reintentar' : '重试'}
+                  </Button>
+                )}
+              </div>
+            </InlineNotice>
           )}
 
           {targetId && !currentLoadError && (

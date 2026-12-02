@@ -6,7 +6,6 @@ import {
   type FormEvent,
 } from 'react'
 import {
-  AlertCircle,
   Calendar,
   Check,
   ChevronLeft,
@@ -62,6 +61,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -78,6 +78,7 @@ import { SegmentedProgressBar } from '@/features/attendance/SegmentedProgressBar
 import { useAuth } from '@/features/auth/AuthContext'
 import { useClockState } from '@/features/clock/ClockStateContext'
 import { formatUtcDateTime, isImeComposing } from '@/lib/ime'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 export interface AttendanceNavigationIntent {
@@ -351,10 +352,6 @@ export function AttendancePage({
 
   const [loading, setLoading] = useState(true)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
-  const [actionFeedback, setActionFeedback] = useState<{
-    kind: 'success' | 'error'
-    text: string
-  } | null>(null)
   const [ledgerRevision, setLedgerRevision] = useState(0)
 
   // Selection for batch actions
@@ -384,7 +381,6 @@ export function AttendancePage({
   const [correctionReason, setCorrectionReason] = useState<string>('')
   const [submittingCorrection, setSubmittingCorrection] = useState(false)
   const [drawerError, setDrawerError] = useState<string | null>(null)
-  const [drawerSuccess, setDrawerSuccess] = useState<string | null>(null)
 
   // Close More Actions popover on outside click / Escape
   useEffect(() => {
@@ -878,7 +874,6 @@ export function AttendancePage({
   const handleExport = async (kind: 'csv' | 'pdf') => {
     setMoreMenuOpen(false)
     setExportingType(kind)
-    setActionFeedback(null)
     try {
       const params = new URLSearchParams()
       if (targetEmployeeId) params.set('employee_id', targetEmployeeId)
@@ -893,10 +888,7 @@ export function AttendancePage({
       const headers = await getAuthHeaders()
       const response = await fetch(url, { headers })
       if (!response.ok) {
-        setActionFeedback({
-          kind: 'error',
-          text: await extractFetchError(response, t('errors.GENERIC')),
-        })
+        toast.error(await extractFetchError(response, t('errors.GENERIC')))
         return
       }
       const blob = await response.blob()
@@ -912,10 +904,7 @@ export function AttendancePage({
       link.remove()
       window.URL.revokeObjectURL(objectUrl)
     } catch (err) {
-      setActionFeedback({
-        kind: 'error',
-        text: extractApiError(err, t('errors.GENERIC')),
-      })
+      toast.error(extractApiError(err, t('errors.GENERIC')))
     } finally {
       setExportingType(null)
     }
@@ -924,7 +913,6 @@ export function AttendancePage({
   const handleBatchReview = async (action: 'submit' | 'approve') => {
     if (!targetEmployeeId || selectedDates.size === 0) return
     setBatchSubmitting(true)
-    setActionFeedback(null)
     try {
       const res = await apiClient.POST('/api/v1/attendance/day-reviews', {
         body: {
@@ -935,30 +923,22 @@ export function AttendancePage({
         },
       })
       if (res.error || !res.data) {
-        setActionFeedback({
-          kind: 'error',
-          text: extractApiError(res.error, t('errors.GENERIC')),
-        })
+        toast.error(extractApiError(res.error, t('errors.GENERIC')))
         return
       }
-      setActionFeedback({
-        kind: 'success',
-        text:
-          action === 'approve'
-            ? t('attendance.redesign.batchApprovedNotice', {
-                count: selectedDates.size,
-              })
-            : t('attendance.redesign.batchSubmittedNotice', {
-                count: selectedDates.size,
-              }),
-      })
+      toast.success(
+        action === 'approve'
+          ? t('attendance.redesign.batchApprovedNotice', {
+              count: selectedDates.size,
+            })
+          : t('attendance.redesign.batchSubmittedNotice', {
+              count: selectedDates.size,
+            }),
+      )
       setSelectedDates(new Set())
       setLedgerRevision((v) => v + 1)
     } catch (err) {
-      setActionFeedback({
-        kind: 'error',
-        text: extractApiError(err, t('errors.GENERIC')),
-      })
+      toast.error(extractApiError(err, t('errors.GENERIC')))
     } finally {
       setBatchSubmitting(false)
     }
@@ -1009,7 +989,6 @@ export function AttendancePage({
     setSupersedesEventId('none')
     setCorrectionReason('')
     setDrawerError(null)
-    setDrawerSuccess(null)
   }
 
   const handleCorrectionSubmit = async (e: FormEvent) => {
@@ -1030,7 +1009,6 @@ export function AttendancePage({
 
     setSubmittingCorrection(true)
     setDrawerError(null)
-    setDrawerSuccess(null)
     try {
       const occurredAtUtc = localDateTimeInZoneToUtcIso(
         occurredAtLocal,
@@ -1053,7 +1031,7 @@ export function AttendancePage({
       }
       setCorrectionReason('')
       setSupersedesEventId('none')
-      setDrawerSuccess(t('attendance.drawer.savedNotice'))
+      toast.success(t('attendance.drawer.savedNotice'))
       await refreshClockState()
       setLedgerRevision((v) => v + 1)
     } catch (err) {
@@ -1249,34 +1227,9 @@ export function AttendancePage({
       </div>
 
       {errorBanner && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{errorBanner}</span>
-        </div>
-      )}
-
-      {actionFeedback && (
-        <div
-          role={actionFeedback.kind === 'error' ? 'alert' : 'status'}
-          className={cn(
-            'flex items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium',
-            actionFeedback.kind === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-700'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-700',
-          )}
-        >
-          <span>{actionFeedback.text}</span>
-          <button
-            type="button"
-            onClick={() => setActionFeedback(null)}
-            className="text-xs underline opacity-80 hover:opacity-100"
-          >
-            {t('common.close')}
-          </button>
-        </div>
+        <InlineNotice tone="danger" role="alert">
+          {errorBanner}
+        </InlineNotice>
       )}
 
       {/* Side-by-Side Dual Summary Cards */}
@@ -2202,22 +2155,9 @@ export function AttendancePage({
                       </div>
 
                       {drawerError && (
-                        <div
-                          role="alert"
-                          className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-                        >
+                        <InlineNotice tone="danger" role="alert">
                           {drawerError}
-                        </div>
-                      )}
-
-                      {drawerSuccess && (
-                        <div
-                          role="status"
-                          aria-live="polite"
-                          className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
-                        >
-                          {drawerSuccess}
-                        </div>
+                        </InlineNotice>
                       )}
 
                       <SheetFooter className="px-0 pt-2">
@@ -2248,12 +2188,6 @@ export function AttendancePage({
         defaultEmployeeId={targetEmployeeId}
         defaultDate={manualDayDefaultDate}
         onSuccess={() => {
-          setActionFeedback({
-            kind: 'success',
-            text: isEs
-              ? 'Jornada registrada correctamente.'
-              : '整日工时补录已保存并更新台账。',
-          })
           setLedgerRevision((v) => v + 1)
         }}
       />

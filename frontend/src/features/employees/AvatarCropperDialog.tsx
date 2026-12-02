@@ -8,6 +8,7 @@ import {
   getAuthHeaders,
 } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -199,12 +200,9 @@ export function AvatarCropperDialog({
 
         <div className="mt-4 space-y-4 px-4">
           {errorMsg && (
-            <div
-              role="alert"
-              className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-            >
+            <InlineNotice tone="danger" role="alert">
               {errorMsg}
-            </div>
+            </InlineNotice>
           )}
 
           <div className="space-y-1.5">

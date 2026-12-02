@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getApiBaseUrl } from '@/api/client'
+import { extractInitials } from '@/lib/spain'
 import { cn } from '@/lib/utils'
 
 interface UserAvatarProps {
@@ -26,32 +27,6 @@ function resolveAvatarUrl(raw?: string | null): string | null {
     return `${getApiBaseUrl()}${trimmed}`
   }
   return trimmed
-}
-
-const CJK_CHAR_RE = /[\u3400-\u4DBF\u4E00-\u9FFF]/
-
-function extractInitials(name: string): string {
-  const cleaned = name.trim()
-  if (!cleaned) return '?'
-
-  // Chinese / CJK names: show only the single surname character (e.g. "林小红" -> "林")
-  const chars = Array.from(cleaned)
-  if (CJK_CHAR_RE.test(chars[0] ?? '')) {
-    return chars[0]
-  }
-  const cjkMatch = cleaned.match(CJK_CHAR_RE)
-  if (cjkMatch) {
-    return cjkMatch[0]
-  }
-
-  // Latin / non-CJK names: show first + last initials (e.g. "Carlos Manager" -> "CM")
-  const parts = cleaned.split(/\s+/).filter(Boolean)
-  if (parts.length >= 2) {
-    const first = Array.from(parts[0])[0] ?? ''
-    const last = Array.from(parts[parts.length - 1])[0] ?? ''
-    return `${first}${last}`.toUpperCase()
-  }
-  return chars.slice(0, 2).join('').toUpperCase()
 }
 
 export function UserAvatar({

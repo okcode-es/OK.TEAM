@@ -49,6 +49,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -60,6 +61,7 @@ import {
 } from '@/components/ui/table'
 import { useAuth } from '@/features/auth/AuthContext'
 import { formatUtcDateTime, isImeComposing } from '@/lib/ime'
+import { toast } from '@/lib/toast'
 
 const ALL_CATEGORIES: DocumentCategory[] = [
   'contract',
@@ -145,7 +147,6 @@ export function DocumentsPage() {
     null,
   )
   const [signingReceipt, setSigningReceipt] = useState(false)
-  const [signedNotice, setSignedNotice] = useState<string | null>(null)
 
   const loadMetadata = useCallback(async () => {
     const [empRes, storeRes] = await Promise.all([
@@ -228,8 +229,7 @@ export function DocumentsPage() {
       setDetailLoading(true)
       setDetailError(null)
       setSignedUrlCountdown(null)
-      setSignedNotice(null)
-      try {
+        try {
         const res = await apiClient.GET('/api/v1/documents/{document_id}', {
           params: { path: { document_id: documentId } },
         })
@@ -359,7 +359,6 @@ export function DocumentsPage() {
     if (!detail || !canSignSelected) return
     setSigningReceipt(true)
     setDetailError(null)
-    setSignedNotice(null)
     try {
       const res = await apiClient.POST(
         '/api/v1/documents/{document_id}/receipts',
@@ -371,7 +370,7 @@ export function DocumentsPage() {
         setDetailError(extractApiError(res.error, t('common.error')))
         return
       }
-      setSignedNotice(t('documents.detailDrawer.signedSuccess'))
+      toast.success(t('documents.detailDrawer.signedSuccess'))
       await openDetail(detail.document.id)
       await loadDocuments()
     } finally {
@@ -568,12 +567,9 @@ export function DocumentsPage() {
       </div>
 
       {errorBanner && (
-        <div
-          role="alert"
-          className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
-        >
+        <InlineNotice tone="danger" role="alert">
           {errorBanner}
-        </div>
+        </InlineNotice>
       )}
 
       {/* High-Density TanStack Table */}
@@ -641,12 +637,9 @@ export function DocumentsPage() {
             className="mt-4 space-y-4 px-4"
           >
             {uploadError && (
-              <div
-                role="alert"
-                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert">
                 {uploadError}
-              </div>
+              </InlineNotice>
             )}
 
             <div className="space-y-1.5">
@@ -819,17 +812,9 @@ export function DocumentsPage() {
 
           <div className="mt-4 space-y-4 px-4">
             {detailError && (
-              <div
-                role="alert"
-                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert">
                 {detailError}
-              </div>
-            )}
-            {signedNotice && (
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
-                {signedNotice}
-              </div>
+              </InlineNotice>
             )}
 
             {detailLoading ? (
@@ -938,7 +923,7 @@ export function DocumentsPage() {
                     </div>
 
                     {canSignSelected && (
-                      <div className="space-y-3 rounded-md border border-blue-200 bg-blue-50/40 p-3">
+                      <div className="space-y-3 rounded-xl border border-slate-200/80 border-l-[3px] border-l-[#2563EB] bg-slate-50/70 p-3.5">
                         <p className="text-xs leading-relaxed text-slate-700">
                           {t('documents.detailDrawer.legalStatement')}
                         </p>

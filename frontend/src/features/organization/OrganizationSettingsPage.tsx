@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -22,6 +23,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/AuthContext'
 import { isImeComposing, SPAIN_TIMEZONES } from '@/lib/ime'
+import { toast } from '@/lib/toast'
 
 export function OrganizationSettingsPage() {
   const { t } = useTranslation()
@@ -32,7 +34,6 @@ export function OrganizationSettingsPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
-  const [savedBanner, setSavedBanner] = useState(false)
 
   const [legalName, setLegalName] = useState('')
   const [tradeName, setTradeName] = useState('')
@@ -69,7 +70,6 @@ export function OrganizationSettingsPage() {
     if (!isOwner) return
     setSaving(true)
     setErrorBanner(null)
-    setSavedBanner(false)
     try {
       const { data, error } = await apiClient.PATCH('/api/v1/tenants/current', {
         body: {
@@ -81,11 +81,11 @@ export function OrganizationSettingsPage() {
         },
       })
       if (error || !data) {
-        setErrorBanner(extractApiError(error, t('common.error')))
+        toast.error(extractApiError(error, t('common.error')))
         return
       }
       setTenant(data)
-      setSavedBanner(true)
+      toast.success(t('organization.savedNotice'))
       await refreshProfile(data.id)
     } finally {
       setSaving(false)
@@ -108,21 +108,9 @@ export function OrganizationSettingsPage() {
       )}
 
       {errorBanner && (
-        <div
-          role="alert"
-          className="rounded-md border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700"
-        >
+        <InlineNotice tone="danger" role="alert">
           {errorBanner}
-        </div>
-      )}
-
-      {savedBanner && (
-        <div
-          role="status"
-          className="rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700"
-        >
-          {t('organization.savedNotice')}
-        </div>
+        </InlineNotice>
       )}
 
       {/* Template 2: Left Anchor Nav + Right Two-Column Form Cards */}

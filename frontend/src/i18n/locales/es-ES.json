@@ -383,7 +383,10 @@
       "anonymizeBtn": "Anonimizar datos (RGPD)",
       "anonymizeConfirmTitle": "¿Confirmar anonimización irreversible RGPD?",
       "anonymizeConfirmDesc": "Se eliminarán permanentemente nombre, contacto y datos cifrados (NIE/IBAN/NAF)."
-    }
+    },
+    "filterIncompleteOnly": "Datos incompletos",
+    "filterIncompleteOnlyHint": "Falta NIE/DNI, NAF o IBAN",
+    "filterIncompleteChip": "Datos incompletos (falta NIE/DNI, NAF o IBAN)"
   },
   "attendance": {
     "title": "Registro de jornada y cumplimiento",
@@ -412,19 +415,19 @@
       "customTimeToggle": "Hora personalizada"
     },
     "manualDay": {
-      "trigger": "Registrar horario manual",
-      "title": "Registrar jornada con hora manual",
-      "description": "Seleccione entrada, pausa y salida según la zona horaria IANA del centro.",
+      "trigger": "Solicitar corrección",
+      "title": "Solicitar corrección de jornada",
+      "description": "La solicitud queda pendiente de aprobación por el responsable o RRHH y se registra en modo solo adición con auditoría completa.",
       "employee": "Empleado",
       "date": "Fecha",
       "clockInTime": "Hora de entrada",
       "clockOutTime": "Hora de salida",
       "breakStartTime": "Inicio de pausa (opc.)",
       "breakEndTime": "Fin de pausa (opc.)",
-      "note": "Nota (opcional)",
-      "notePlaceholder": "Indique motivo o detalle del turno…",
-      "submit": "Guardar jornada",
-      "submitting": "Guardando…",
+      "note": "Motivo de la corrección",
+      "notePlaceholder": "Indique el motivo del olvido, trabajo externo o corrección…",
+      "submit": "Enviar solicitud",
+      "submitting": "Enviando…",
       "validation": {
         "summaryTitle": "Corrija los siguientes campos obligatorios o inválidos:",
         "missingGuidance": "Faltan los siguientes datos: {{fields}}",
@@ -437,7 +440,10 @@
         "outAfterIn": "La salida debe ser posterior a la entrada",
         "max16Hours": "La duración total del turno manual no puede superar las 16 horas."
       },
-      "overnightHint": "Día siguiente (+1d) · {{hours}} h"
+      "overnightHint": "Día siguiente (+1d) · {{hours}} h",
+      "approvalNotice": "Sujeto a aprobación del responsable o RRHH: se registrará como pendiente sin sobrescribir los fichajes originales.",
+      "submittedPendingToast": "Solicitud de corrección enviada. Pendiente de aprobación por el responsable o RRHH.",
+      "savedApprovedToast": "Corrección de jornada registrada y actualizada en el libro de fichajes."
     },
     "actions": {
       "clock_in": "Entrada",

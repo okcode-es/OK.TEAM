@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
-  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Eraser,
@@ -25,6 +24,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -546,16 +546,9 @@ export function KioskPage({
               )}
 
               {lockedStoreUnavailable && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
-                >
-                  <AlertCircle
-                    className="mt-0.5 h-4 w-4 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>{t('kiosk.lockedStoreUnavailable')}</span>
-                </div>
+                <InlineNotice tone="warning" role="alert">
+                  {t('kiosk.lockedStoreUnavailable')}
+                </InlineNotice>
               )}
 
               {/* Manager PIN Lock Setup Panel (only visible before locking) */}
@@ -622,13 +615,9 @@ export function KioskPage({
                   </div>
 
                   {setupPinError && (
-                    <div
-                      role="alert"
-                      aria-live="polite"
-                      className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-                    >
+                    <InlineNotice tone="danger" role="alert">
                       {setupPinError}
-                    </div>
+                    </InlineNotice>
                   )}
                 </form>
               )}
@@ -638,7 +627,7 @@ export function KioskPage({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-5"
+                  className="space-y-4 rounded-xl border border-slate-200/80 border-l-[3px] border-l-emerald-500 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.04)]"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5">
@@ -770,13 +759,9 @@ export function KioskPage({
                   </div>
 
                   {errorMessage && (
-                    <div
-                      role="alert"
-                      aria-live="polite"
-                      className="rounded-md border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700"
-                    >
+                    <InlineNotice tone="danger" role="alert">
                       {errorMessage}
-                    </div>
+                    </InlineNotice>
                   )}
 
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -853,13 +838,9 @@ export function KioskPage({
             </div>
 
             {unlockError && (
-              <div
-                role="alert"
-                aria-live="polite"
-                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert">
                 {unlockError}
-              </div>
+              </InlineNotice>
             )}
 
             <AlertDialogFooter>

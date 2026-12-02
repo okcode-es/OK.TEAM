@@ -1,4 +1,4 @@
-import { Pause, Play, Square, X } from 'lucide-react'
+import { Pause, Play, Square } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { WorkMode } from '@/api/types'
 import { Button } from '@/components/ui/button'
@@ -11,8 +11,6 @@ export function MobileClockFloatingBar() {
     hasEmployeeProfile,
     clockState,
     clockBusy,
-    error: clockError,
-    clearError,
     workMode,
     setWorkMode,
     liveWorkedMinutes,
@@ -35,23 +33,6 @@ export function MobileClockFloatingBar() {
 
   return (
     <div className="fixed right-3 bottom-[4.25rem] left-3 z-30 flex flex-col gap-1.5 lg:hidden">
-      {clockError && (
-        <div
-          role="alert"
-          aria-live="polite"
-          className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 shadow-sm"
-        >
-          <span className="flex-1">{clockError}</span>
-          <button
-            type="button"
-            onClick={clearError}
-            aria-label={t('common.close')}
-            className="shrink-0 text-rose-500 hover:text-rose-800"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      )}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0B1120] px-3.5 py-2.5 text-white shadow-sm">
         <div className="min-w-0">
           <div className="text-sm font-semibold tracking-tight tabular-nums">

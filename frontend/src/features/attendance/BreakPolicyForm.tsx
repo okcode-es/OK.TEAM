@@ -12,10 +12,12 @@ import type {
 } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/AuthContext'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 interface BreakPolicyFormProps {
@@ -57,7 +59,6 @@ function ScopedBreakPolicyForm({
   const loadRequest = useRef<AbortController | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
 
   const [existingPolicy, setExistingPolicy] =
     useState<BreakPolicyResponse | null>(null)
@@ -178,7 +179,6 @@ function ScopedBreakPolicyForm({
     const signal = loadRequest.current?.signal
     if (!canWrite || !signal || signal.aborted) return
     setError(null)
-    setNotice(null)
 
     if (breakMode === 'fixed_duration') {
       if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
@@ -262,7 +262,7 @@ function ScopedBreakPolicyForm({
       }
 
       if (signal.aborted) return
-      setNotice(
+      toast.success(
         isEs ? 'Regla de descanso guardada.' : '休息规则已保存并生效。',
       )
       await loadPolicy()
@@ -279,7 +279,6 @@ function ScopedBreakPolicyForm({
     if (!canWrite || !existingPolicy || !signal || signal.aborted) return
     setSaving(true)
     setError(null)
-    setNotice(null)
     try {
       const res = await apiClient.DELETE('/api/v1/break-policies/{policy_id}', {
         params: { path: { policy_id: existingPolicy.id } },
@@ -290,7 +289,7 @@ function ScopedBreakPolicyForm({
         return
       }
       if (signal.aborted) return
-      setNotice(
+      toast.success(
         isEs
           ? 'Restablecido a la regla heredada.'
           : '已恢复为上级默认规则。',
@@ -308,25 +307,12 @@ function ScopedBreakPolicyForm({
     return <Skeleton className="h-44 w-full rounded-xl" />
   }
 
-  const noticeAlert = notice && (
-    <div
-      role="status"
-      className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
-    >
-      {notice}
-    </div>
-  )
-
   if (loadStatus === 'failed') {
     return (
       <div className="space-y-2">
-        {noticeAlert}
-        <p
-          role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-        >
+        <InlineNotice tone="danger" role="alert">
           {isEs ? 'No se pudo cargar la regla de descanso.' : '无法加载休息规则。'}
-        </p>
+        </InlineNotice>
         <Button
           type="button"
           size="sm"
@@ -378,15 +364,10 @@ function ScopedBreakPolicyForm({
       )}
 
       {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-        >
+        <InlineNotice tone="danger" role="alert">
           {error}
-        </div>
+        </InlineNotice>
       )}
-
-      {noticeAlert}
 
       {/* Break Mode Selector */}
       <div className="space-y-1.5">

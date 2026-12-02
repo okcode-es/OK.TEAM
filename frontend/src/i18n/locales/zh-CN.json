@@ -383,7 +383,10 @@
       "anonymizeBtn": "执行 GDPR 匿名化",
       "anonymizeConfirmTitle": "确认执行不可逆 GDPR 匿名化？",
       "anonymizeConfirmDesc": "将永久清除姓名、联系方式及全部加密证件（NIE/IBAN/NAF），仅保留去标识化聚合记录。"
-    }
+    },
+    "filterIncompleteOnly": "资料不全",
+    "filterIncompleteOnlyHint": "缺少 NIE/DNI、NAF 或 IBAN",
+    "filterIncompleteChip": "资料不全（缺少证件/社保/银行卡）"
   },
   "attendance": {
     "title": "考勤台账与合规预警",
@@ -412,19 +415,19 @@
       "customTimeToggle": "自定义打卡时间"
     },
     "manualDay": {
-      "trigger": "自选时间打卡 / 登记工时",
-      "title": "自选时间打卡 / 登记单日工时",
-      "description": "可选择上班、休息与下班时间，按门店 IANA 时区写入不可变考勤账本。",
+      "trigger": "申请补卡 / 修正工时",
+      "title": "申请补卡 / 修正工时",
+      "description": "提交后需主管或 HR 审批生效，审批通过后按只追加模式写入不可变考勤审计日志。",
       "employee": "员工",
       "date": "打卡日期",
       "clockInTime": "上班时间",
       "clockOutTime": "下班时间",
       "breakStartTime": "开始休息（可选）",
       "breakEndTime": "结束休息（可选）",
-      "note": "备注（可选）",
-      "notePlaceholder": "填写外勤或班次说明…",
-      "submit": "确认登记工时",
-      "submitting": "正在登记…",
+      "note": "补卡 / 修正原因",
+      "notePlaceholder": "请说明漏打卡、外勤或工时修正原因…",
+      "submit": "提交补卡申请",
+      "submitting": "正在提交…",
       "validation": {
         "summaryTitle": "请先修正以下必填或时间异常项：",
         "missingGuidance": "请补充以下信息：{{fields}}",
@@ -437,7 +440,10 @@
         "outAfterIn": "下班时间必须晚于上班时间",
         "max16Hours": "单次补录班次总时长不能超过 16 小时。"
       },
-      "overnightHint": "次日 (+1d) · 共 {{hours}} 小时"
+      "overnightHint": "次日 (+1d) · 共 {{hours}} 小时",
+      "approvalNotice": "提交后需主管/HR 审批生效：系统将默认标记为待审批状态，不会直接覆盖原始打卡记录。",
+      "submittedPendingToast": "补卡申请已提交，待主管/HR 审批生效。",
+      "savedApprovedToast": "工时补录已保存并更新考勤台账。"
     },
     "actions": {
       "clock_in": "上班打卡",

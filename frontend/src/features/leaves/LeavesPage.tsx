@@ -13,7 +13,6 @@ import {
   type ColumnDef,
 } from '@tanstack/react-table'
 import {
-  AlertCircle,
   CalendarClock,
   CalendarCog,
   CalendarDays,
@@ -53,6 +52,7 @@ import type {
 } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -82,6 +82,7 @@ import {
 } from '@/components/ui/table'
 import { useAuth } from '@/features/auth/AuthContext'
 import { formatUtcDateTime, isImeComposing } from '@/lib/ime'
+import { capitalizeFirstLetter } from '@/lib/spain'
 import { cn } from '@/lib/utils'
 
 const PRIMARY_LEAVE_TYPES: LeaveType[] = [
@@ -1078,8 +1079,8 @@ function LeavesWorkspace({
                     key={monthIdx}
                     className="rounded-md border border-slate-200 bg-slate-50/40 p-2.5"
                   >
-                    <div className="mb-1.5 text-xs font-semibold capitalize text-slate-900">
-                      {monthLabel}
+                    <div className="mb-1.5 text-xs font-semibold text-slate-900">
+                      {isEs ? capitalizeFirstLetter(monthLabel) : monthLabel}
                     </div>
                     <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-slate-400">
                       {weekdayHeaders.map((wd) => (
@@ -1202,12 +1203,9 @@ function LeavesWorkspace({
       </div>
 
       {errorBanner && (
-        <div
-          role="alert"
-          className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
-        >
+        <InlineNotice tone="danger" role="alert">
           {errorBanner}
-        </div>
+        </InlineNotice>
       )}
 
       {/* High-Density TanStack Table */}
@@ -1292,42 +1290,31 @@ function LeavesWorkspace({
             className="mt-4 space-y-4 px-4"
           >
             {submitAttempted && hasValidationErrors && (
-              <div
+              <InlineNotice
+                tone="danger"
                 role="alert"
-                className="space-y-1 rounded-md border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700"
+                title={t('leaves.createDrawer.validation.summaryTitle')}
               >
-                <div className="font-semibold">
-                  {t('leaves.createDrawer.validation.summaryTitle')}
-                </div>
                 <ul className="list-inside list-disc space-y-0.5">
                   {validationErrorItems.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
-              </div>
+              </InlineNotice>
             )}
 
             {createError && (
-              <div
-                role="alert"
-                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert">
                 {createError}
-              </div>
+              </InlineNotice>
             )}
 
             {missingFieldLabels.length > 0 && (
-              <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                <AlertCircle
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
-                  aria-hidden="true"
-                />
-                <span>
-                  {t('leaves.createDrawer.validation.missingGuidance', {
-                    fields: missingFieldLabels.join(isEs ? ', ' : '、'),
-                  })}
-                </span>
-              </div>
+              <InlineNotice tone="warning">
+                {t('leaves.createDrawer.validation.missingGuidance', {
+                  fields: missingFieldLabels.join(isEs ? ', ' : '、'),
+                })}
+              </InlineNotice>
             )}
 
             {!isEmployeeRole && (
@@ -1473,18 +1460,14 @@ function LeavesWorkspace({
             </div>
 
             {vacationExceeded && matchingBalance && (
-              <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 tabular-nums">
-                <AlertCircle
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
-                  aria-hidden="true"
-                />
-                <span>
+              <InlineNotice tone="warning">
+                <span className="tabular-nums">
                   {t('leaves.createDrawer.validation.vacationExceeded', {
                     requested: naturalDaysPreview,
                     remaining: matchingBalance.remaining_days,
                   })}
                 </span>
-              </div>
+              </InlineNotice>
             )}
 
             <div className="space-y-1.5">
@@ -1523,9 +1506,9 @@ function LeavesWorkspace({
             <Separator />
 
             {pendingJustificanteLeaveId && (
-              <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <InlineNotice tone="warning">
                 {t('leaves.justificante.retryUploadHint')}
-              </div>
+              </InlineNotice>
             )}
 
             <SheetFooter className="flex gap-2 px-0">
@@ -1572,12 +1555,9 @@ function LeavesWorkspace({
           {selectedRequest && (
             <div className="mt-4 space-y-4 px-4">
               {detailError && (
-                <div
-                  role="alert"
-                  className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-                >
+                <InlineNotice tone="danger" role="alert">
                   {detailError}
-                </div>
+                </InlineNotice>
               )}
 
               <dl className="space-y-2.5 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
@@ -1790,16 +1770,16 @@ function LeavesWorkspace({
               </div>
 
               {selectedRequest.status === 'pending_manager' && role === 'hr' && (
-                <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <InlineNotice tone="warning">
                   {t('leaves.detailDrawer.hrWaitingManagerBanner')}
-                </div>
+                </InlineNotice>
               )}
 
               {selectedRequest.status === 'pending_hr' &&
                 role === 'store_manager' && (
-                  <div className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                  <InlineNotice tone="info">
                     {t('leaves.detailDrawer.managerWaitingHrBanner')}
-                  </div>
+                  </InlineNotice>
                 )}
 
               {canActOnSelectedStage ? (

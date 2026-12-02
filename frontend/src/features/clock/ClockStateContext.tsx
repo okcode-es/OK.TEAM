@@ -17,6 +17,8 @@ import type {
   WorkMode,
 } from '@/api/types'
 import { useAuth } from '@/features/auth/AuthContext'
+import i18n from '@/i18n'
+import { toast } from '@/lib/toast'
 
 interface ClockStateContextValue {
   loading: boolean
@@ -79,6 +81,7 @@ export function ClockStateProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(errorTimerRef.current)
     }
     setError(message)
+    toast.error(message)
     errorTimerRef.current = window.setTimeout(() => {
       setError(null)
       errorTimerRef.current = null
@@ -225,6 +228,12 @@ export function ClockStateProvider({ children }: { children: ReactNode }) {
     ) {
       autoBreakTriggeredRef.current = autoBreakEndUtc
       setAutoBreakCompleted(true)
+      const isEs = (i18n.language || 'zh-CN').startsWith('es')
+      toast.info(
+        isEs
+          ? 'Descanso finalizado automáticamente. Jornada reanudada.'
+          : '预设休息时间已到，系统已自动结束休息并恢复工作计时。',
+      )
       void refreshClockState()
     }
   }, [

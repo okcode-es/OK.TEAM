@@ -52,6 +52,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useClockState } from '@/features/clock/ClockStateContext'
@@ -59,6 +60,8 @@ import { HolidayListCard } from '@/features/dashboard/HolidayListCard'
 import { translateDashboardNotification } from '@/features/dashboard/notificationTranslator'
 import { WorkRingClockCard } from '@/features/dashboard/WorkRingClockCard'
 import { formatUtcDateTime } from '@/lib/ime'
+import { capitalizeFirstLetter, formatIsoDateLocale } from '@/lib/spain'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 interface DashboardPageProps {
@@ -172,7 +175,6 @@ export function DashboardPage({
   const [annLoading, setAnnLoading] = useState(false)
   const [ackBusyId, setAckBusyId] = useState<string | null>(null)
   const [docBusyId, setDocBusyId] = useState<string | null>(null)
-  const [actionNotice, setActionNotice] = useState<string | null>(null)
 
   const loadStores = useCallback(async () => {
     try {
@@ -221,7 +223,6 @@ export function DashboardPage({
 
   const openAnnouncementDetail = async (announcementId: string) => {
     setAnnLoading(true)
-    setActionNotice(null)
     try {
       const res = await apiClient.GET(
         '/api/v1/announcements/{announcement_id}',
@@ -239,7 +240,6 @@ export function DashboardPage({
 
   const handleAcknowledgeAnnouncement = async (announcementId: string) => {
     setAckBusyId(announcementId)
-    setActionNotice(null)
     try {
       const res = await apiClient.POST(
         '/api/v1/announcements/{announcement_id}/acknowledge',
@@ -248,10 +248,10 @@ export function DashboardPage({
         },
       )
       if (res.error) {
-        setActionNotice(extractApiError(res.error, t('common.error')))
+        toast.error(extractApiError(res.error, t('common.error')))
         return
       }
-      setActionNotice(t('announcements.acknowledgedSuccess'))
+      toast.success(t('announcements.acknowledgedSuccess'))
       if (selectedAnnouncement?.id === announcementId) {
         await openAnnouncementDetail(announcementId)
       }
@@ -298,7 +298,6 @@ export function DashboardPage({
 
   const handleSignDocument = async (docId: string) => {
     setDocBusyId(docId)
-    setActionNotice(null)
     try {
       const res = await apiClient.POST(
         '/api/v1/documents/{document_id}/receipts',
@@ -307,10 +306,10 @@ export function DashboardPage({
         },
       )
       if (res.error) {
-        setActionNotice(extractApiError(res.error, t('common.error')))
+        toast.error(extractApiError(res.error, t('common.error')))
         return
       }
-      setActionNotice(t('documents.detailDrawer.signedSuccess'))
+      toast.success(t('documents.detailDrawer.signedSuccess'))
       await refreshClockState()
     } finally {
       setDocBusyId(null)
@@ -332,13 +331,14 @@ export function DashboardPage({
   }, [adminData?.who_is_in])
 
   const todayFormatted = useMemo(() => {
-    return new Intl.DateTimeFormat(locale, {
+    const formatted = new Intl.DateTimeFormat(locale, {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
       year: 'numeric',
     }).format(new Date())
-  }, [locale])
+    return isEs ? capitalizeFirstLetter(formatted) : formatted
+  }, [locale, isEs])
 
   const userDisplayName =
     myDashboard?.employee?.preferred_name ||
@@ -504,7 +504,7 @@ export function DashboardPage({
       {/* Top Greeting Header + Inline Admin Filters & View Switcher */}
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div className="space-y-1">
-          <div className="text-xs font-medium text-slate-500 capitalize tabular-nums">
+          <div className="text-xs font-medium text-slate-500 tabular-nums">
             {todayFormatted}
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
@@ -594,15 +594,6 @@ export function DashboardPage({
           </div>
         )}
       </div>
-
-      {actionNotice && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-700"
-        >
-          {actionNotice}
-        </div>
-      )}
 
       {/* ADMIN VIEW */}
       {viewMode === 'admin' && !isEmployeeRole && (
@@ -710,12 +701,9 @@ export function DashboardPage({
           </div>
 
           {adminError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700"
-            >
+            <InlineNotice tone="danger" role="alert">
               {adminError}
-            </div>
+            </InlineNotice>
           )}
 
           {adminLoading && !adminData ? (
@@ -1075,7 +1063,7 @@ export function DashboardPage({
                       <button
                         type="button"
                         onClick={() => onNavigate('leaves')}
-                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50/60 px-3.5 py-2.5 text-left transition-colors hover:bg-blue-50"
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200/80 border-l-[3px] border-l-[#2563EB] bg-white px-3.5 py-2.5 text-left transition-colors hover:bg-slate-50/80"
                       >
                         <div className="flex items-center gap-2.5">
                           <CalendarClock
@@ -1089,7 +1077,7 @@ export function DashboardPage({
                           </span>
                         </div>
                         <ArrowRight
-                          className="h-4 w-4 shrink-0 text-[#2563EB]"
+                          className="h-4 w-4 shrink-0 text-slate-400"
                           aria-hidden="true"
                         />
                       </button>
@@ -1099,7 +1087,7 @@ export function DashboardPage({
                     {myDashboard.pending_announcements.map((ann) => (
                       <div
                         key={ann.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/50 px-3.5 py-2.5"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 border-l-[3px] border-l-amber-500 bg-white px-3.5 py-2.5"
                       >
                         <button
                           type="button"
@@ -1158,7 +1146,7 @@ export function DashboardPage({
                             </div>
                             {notif.local_date && (
                               <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-                                {notif.local_date}
+                                {formatIsoDateLocale(notif.local_date, locale)}
                               </div>
                             )}
                           </div>
@@ -1530,13 +1518,9 @@ export function DashboardPage({
               {selectedAnnouncement.requires_acknowledgement && (
                 <div className="pt-2">
                   {selectedAnnouncement.acknowledged_by_self ? (
-                    <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
-                      <CheckCircle2
-                        className="h-4 w-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>{t('announcements.alreadyAcknowledged')}</span>
-                    </div>
+                    <InlineNotice tone="success">
+                      {t('announcements.alreadyAcknowledged')}
+                    </InlineNotice>
                   ) : (
                     <Button
                       type="button"

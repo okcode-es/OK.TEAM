@@ -127,6 +127,8 @@ class RecordManualDayResult:
     events: tuple[AttendanceEvent, ...]
     employee: Employee
     store: Store
+    approval_status: Literal["pending", "approved"] = "approved"
+    review_status: AttendanceDayReviewStatus | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -531,6 +533,7 @@ class RecordManualDayUseCase:
         utc_now: Callable[[], datetime] | None = None,
         payroll_repo: PayrollClosingRepository | None = None,
         policy_repo: BreakPolicyRepository | None = None,
+        day_review_repo: AttendanceDayReviewRepository | None = None,
     ) -> None:
         self._attendance_repo = attendance_repo
         self._employee_repo = employee_repo
@@ -538,6 +541,7 @@ class RecordManualDayUseCase:
         self._utc_now = utc_now or (lambda: datetime.now(UTC))
         self._payroll_repo = payroll_repo
         self._policy_repo = policy_repo
+        self._day_review_repo = day_review_repo
 
     async def execute(
         self,
@@ -677,14 +681,62 @@ class RecordManualDayUseCase:
             already_checked=direct_checks,
         )
 
+        # Statutory compliance (RDL 8/2019): never alter an already-approved day, and
+        # employee/self-manager submissions always enter pending review rather than
+        # auto-approving without supervisor/HR oversight.
+        if self._day_review_repo is not None:
+            existing_reviews = await self._day_review_repo.list_by_employee(
+                principal.tenant_id,
+                employee.id,
+                date_from=command.local_date,
+                date_to=command.local_date,
+            )
+            if any(
+                r.status == AttendanceDayReviewStatus.APPROVED
+                and r.local_date == command.local_date
+                for r in existing_reviews
+            ):
+                raise ConflictError("Cannot modify an already approved attendance day")
+
+        requires_approval = principal.role == UserRole.EMPLOYEE or (
+            principal.role == UserRole.STORE_MANAGER and employee.user_id == principal.user_id
+        )
+
         created_events: list[AttendanceEvent] = []
         for candidate in new_events:
             created_events.append(await self._attendance_repo.append(candidate))
+
+        approval_status: Literal["pending", "approved"] = (
+            "pending" if requires_approval else "approved"
+        )
+        review_status: AttendanceDayReviewStatus | None = None
+        if requires_approval:
+            review_status = AttendanceDayReviewStatus.SUBMITTED
+            if self._day_review_repo is not None:
+                await self._day_review_repo.upsert_many(
+                    [
+                        AttendanceDayReview(
+                            id=uuid4(),
+                            tenant_id=principal.tenant_id,
+                            employee_id=employee.id,
+                            store_id=store.id,
+                            local_date=command.local_date,
+                            status=AttendanceDayReviewStatus.SUBMITTED,
+                            reviewed_by_user_id=principal.user_id,
+                            reviewed_at_utc=now_utc,
+                            note=note_text or "Solicitud de corrección de fichaje",
+                            created_at=now_utc,
+                            updated_at=now_utc,
+                        )
+                    ]
+                )
 
         return RecordManualDayResult(
             events=tuple(created_events),
             employee=employee,
             store=store,
+            approval_status=approval_status,
+            review_status=review_status,
         )
 
 

@@ -1,3 +1,4 @@
+import { extractInitials } from '@/lib/spain'
 import type {
   OrgChartLayoutResult,
   OrgChartVisibleFields,
@@ -28,16 +29,6 @@ function truncateText(value: string, maxChars: number): string {
   return `${trimmed.slice(0, Math.max(1, maxChars - 1))}…`
 }
 
-function getInitials(name: string): string {
-  const cleaned = name.trim()
-  if (!cleaned) return '?'
-  const parts = cleaned.split(/\s+/).filter(Boolean)
-  if (parts.length >= 2) {
-    return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase()
-  }
-  return cleaned.slice(0, 2).toUpperCase()
-}
-
 function renderCardSvg(
   item: PositionedOrgNode,
   offsetX: number,
@@ -51,7 +42,7 @@ function renderCardSvg(
 
   const avatarCx = x + 32
   const avatarCy = y + 32
-  const initials = escapeXml(getInitials(node.full_name))
+  const initials = escapeXml(extractInitials(node.full_name))
   const fullName = escapeXml(truncateText(node.full_name, 22))
 
   const lines: string[] = []

@@ -24,6 +24,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -237,12 +238,9 @@ export function ProfileDocumentsTab({ employee }: ProfileDocumentsTabProps) {
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700"
-        >
+        <InlineNotice tone="danger" role="alert">
           {error}
-        </div>
+        </InlineNotice>
       )}
 
       {loading ? (
@@ -392,12 +390,9 @@ export function ProfileDocumentsTab({ employee }: ProfileDocumentsTabProps) {
             className="flex-1 space-y-4 overflow-y-auto px-6 py-4"
           >
             {uploadError && (
-              <div
-                role="alert"
-                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert">
                 {uploadError}
-              </div>
+              </InlineNotice>
             )}
 
             <div className="space-y-1.5">

@@ -48,6 +48,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/AuthContext'
 import {
@@ -55,6 +56,8 @@ import {
   localDateAndTimeInZoneToUtcIso,
   utcIsoToLocalDateAndTime,
 } from '@/lib/ime'
+import { formatIsoDateLocale } from '@/lib/spain'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 function getMondayIso(date: Date): string {
@@ -155,7 +158,6 @@ function ScheduleWorkspace() {
   const [schedule, setSchedule] = useState<WeeklyScheduleResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
-  const [noticeBanner, setNoticeBanner] = useState<string | null>(null)
   const [publishing, setPublishing] = useState(false)
   const [copyingPrevWeek, setCopyingPrevWeek] = useState(false)
 
@@ -226,7 +228,6 @@ function ScheduleWorkspace() {
   useEffect(() => {
     setSelectedStoreId('')
     setSchedule(null)
-    setNoticeBanner(null)
     void loadStores()
   }, [loadStores, activeTenant?.tenant_id])
 
@@ -348,7 +349,6 @@ function ScheduleWorkspace() {
     if (!canEdit || !schedule || copyingPrevWeek) return
     setCopyingPrevWeek(true)
     setErrorBanner(null)
-    setNoticeBanner(null)
     try {
       const prevWeekStart = addDaysIso(weekStart, -7)
       const prevRes = await apiClient.GET('/api/v1/shifts/weekly', {
@@ -373,7 +373,7 @@ function ScheduleWorkspace() {
         }
       }
       if (shiftsToCopy.length === 0) {
-        setNoticeBanner(t('schedule.copyPrevWeekEmpty'))
+        toast.info(t('schedule.copyPrevWeekEmpty'))
         return
       }
 
@@ -419,7 +419,7 @@ function ScheduleWorkspace() {
         }
       }
 
-      setNoticeBanner(
+      toast.success(
         t('schedule.copyPrevWeekSummary', {
           created: createdCount,
           skipped: skippedCount,
@@ -435,7 +435,6 @@ function ScheduleWorkspace() {
     if (!schedule || !canEdit) return
     setPublishing(true)
     setErrorBanner(null)
-    setNoticeBanner(null)
     try {
       const res = await apiClient.POST('/api/v1/shifts/publish-week', {
         body: {
@@ -444,10 +443,10 @@ function ScheduleWorkspace() {
         },
       })
       if (res.error || !res.data) {
-        setErrorBanner(extractApiError(res.error, t('common.error')))
+        toast.error(extractApiError(res.error, t('common.error')))
         return
       }
-      setNoticeBanner(
+      toast.success(
         res.data.published_count > 0
           ? t('schedule.publishedNotice', { count: res.data.published_count })
           : t('schedule.noDraftsToPublish'),
@@ -464,7 +463,6 @@ function ScheduleWorkspace() {
 
     setSaving(true)
     setDrawerError(null)
-    setNoticeBanner(null)
 
     try {
       const effectiveTimezone =
@@ -577,8 +575,7 @@ function ScheduleWorkspace() {
               value={selectedStoreId}
               onValueChange={(val) => {
                 setSelectedStoreId(val)
-                setNoticeBanner(null)
-              }}
+                          }}
             >
               <SelectTrigger
                 className="min-w-44 bg-white"
@@ -697,29 +694,18 @@ function ScheduleWorkspace() {
 
       {/* Banners */}
       {errorBanner && (
-        <div
-          role="alert"
-          className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
-        >
+        <InlineNotice tone="danger" role="alert">
           {errorBanner}
-        </div>
-      )}
-      {noticeBanner && (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-          {noticeBanner}
-        </div>
+        </InlineNotice>
       )}
 
       {/* Compliance Alerts Banner */}
       {allAlerts.length > 0 && (
-        <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3">
-          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-amber-900">
-            <AlertTriangle className="h-4 w-4 text-amber-700" aria-hidden="true" />
-            <span>
-              {t('schedule.alertsBannerTitle')} ({allAlerts.length})
-            </span>
-          </div>
-          <ul className="space-y-1 text-xs text-slate-800">
+        <InlineNotice
+          tone="warning"
+          title={`${t('schedule.alertsBannerTitle')} (${allAlerts.length})`}
+        >
+          <ul className="mt-1 space-y-1 text-xs text-slate-700">
             {allAlerts.map((item, idx) => (
               <li
                 key={`${item.alert.employee_id}-${item.alert.code}-${item.alert.local_date}-${idx}`}
@@ -735,7 +721,7 @@ function ScheduleWorkspace() {
                   {item.employeeName}
                 </span>
                 <span className="text-slate-600 tabular-nums">
-                  {item.alert.local_date}
+                  {formatIsoDateLocale(item.alert.local_date, locale)}
                 </span>
                 {item.alert.actual_value && item.alert.limit_value && (
                   <span className="text-slate-600 tabular-nums">
@@ -745,7 +731,7 @@ function ScheduleWorkspace() {
               </li>
             ))}
           </ul>
-        </div>
+        </InlineNotice>
       )}
 
       {/* Template 3: Horizontal Scroll Schedule Grid */}
@@ -951,12 +937,9 @@ function ScheduleWorkspace() {
             className="mt-4 space-y-4 px-4"
           >
             {drawerError && (
-              <div
-                role="alert"
-                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert">
                 {drawerError}
-              </div>
+              </InlineNotice>
             )}
 
             <div className="space-y-1">

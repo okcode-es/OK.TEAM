@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -251,19 +252,67 @@ def _build_env(tmp_path: Path, now_utc: datetime | None = None):
             return []
 
     class _EmptyDayReviewRepo:
+        def __init__(self) -> None:
+            self.reviews: dict[tuple[UUID, UUID, date], object] = {}
+
+        async def list_by_employee(
+            self,
+            tenant_id: UUID,
+            employee_id: UUID,
+            *,
+            date_from: date | None = None,
+            date_to: date | None = None,
+        ) -> list[object]:
+            out = []
+            for (tid, eid, dt), rev in self.reviews.items():
+                if tid != tenant_id or eid != employee_id:
+                    continue
+                if date_from is not None and dt < date_from:
+                    continue
+                if date_to is not None and dt > date_to:
+                    continue
+                out.append(rev)
+            return out
+
         async def list_by_tenant(
             self,
-            _tenant_id: UUID,
+            tenant_id: UUID,
             *,
             employee_ids: object = None,
-            date_from: object = None,
-            date_to: object = None,
+            date_from: date | None = None,
+            date_to: date | None = None,
         ) -> list[object]:
-            return []
+            id_set = set(employee_ids) if isinstance(employee_ids, (list, tuple, set)) else None
+            out = []
+            for (tid, eid, dt), rev in self.reviews.items():
+                if tid != tenant_id:
+                    continue
+                if id_set is not None and eid not in id_set:
+                    continue
+                if date_from is not None and dt < date_from:
+                    continue
+                if date_to is not None and dt > date_to:
+                    continue
+                out.append(rev)
+            return out
+
+        async def upsert_many(self, reviews: list[object]) -> list[object]:
+            saved = []
+            for rev in reviews:
+                key = (
+                    rev.tenant_id,  # type: ignore[attr-defined]
+                    rev.employee_id,  # type: ignore[attr-defined]
+                    rev.local_date,  # type: ignore[attr-defined]
+                )
+                self.reviews[key] = rev
+                saved.append(rev)
+            return saved
+
+    day_review_repo = _EmptyDayReviewRepo()
 
     app.dependency_overrides[get_payroll_closing_repository] = lambda: payroll_repo
     app.dependency_overrides[get_break_policy_repository] = lambda: _EmptyBreakPolicyRepo()
-    app.dependency_overrides[get_attendance_day_review_repository] = lambda: _EmptyDayReviewRepo()
+    app.dependency_overrides[get_attendance_day_review_repository] = lambda: day_review_repo
     app.dependency_overrides[get_leave_entitlement_repository] = (
         lambda: _EmptyLeaveEntitlementRepo()
     )
@@ -291,6 +340,7 @@ def _build_env(tmp_path: Path, now_utc: datetime | None = None):
         "emp1": emp1,
         "emp2": emp2,
         "emp_bcn": emp_bcn,
+        "emp_repo": emp_repo,
         "payroll_repo": payroll_repo,
         "headers": _headers,
     }
@@ -850,3 +900,110 @@ def test_phase5e_redteam_regressions(tmp_path: Path) -> None:
     assert up.json()["manager_reviewed_by_user_id"] == str(env["mgr_a_id"])
     assert up.json()["manager_review_note"] == "Visto gerente"
     assert up.json()["manager_reviewed_at_utc"] is not None
+
+
+def test_employee_manual_day_requires_approval_and_incomplete_employees_filter(
+    tmp_path: Path,
+) -> None:
+    env = _build_env(tmp_path)
+    client: TestClient = env["client"]
+    h = env["headers"]
+    emp_h = h(env["emp1_uid"])
+    hr_h = h(env["hr_id"])
+    emp1: Employee = env["emp1"]
+
+    # 1. Employee submitting a manual attendance correction defaults to pending approval
+    res_emp = client.post(
+        "/api/v1/attendance/manual-day",
+        json={
+            "local_date": "2026-11-23",
+            "clock_in_time": "09:00",
+            "break_start_time": "13:00",
+            "break_end_time": "13:30",
+            "clock_out_time": "17:00",
+            "work_mode": "onsite",
+            "note": "Olvidé fichar entrada",
+        },
+        headers=emp_h,
+    )
+    assert res_emp.status_code == 201
+    body_emp = res_emp.json()
+    assert body_emp["approval_status"] == "pending"
+    assert body_emp["review_status"] == "submitted"
+
+    # Ledger reflects the submitted (pending) day review
+    ledger_res = client.get(
+        f"/api/v1/attendance/ledger?employee_id={emp1.id}&date_from=2026-11-23&date_to=2026-11-23",
+        headers=hr_h,
+    )
+    assert ledger_res.status_code == 200
+    day_reviews = ledger_res.json()["items"][0]["day_reviews"]
+    assert any(r["local_date"] == "2026-11-23" and r["status"] == "submitted" for r in day_reviews)
+
+    # HR approves the submitted attendance day
+    approve_res = client.post(
+        "/api/v1/attendance/day-reviews",
+        json={
+            "employee_id": str(emp1.id),
+            "dates": ["2026-11-23"],
+            "action": "approve",
+            "note": "Aprobado por RRHH",
+        },
+        headers=hr_h,
+    )
+    assert approve_res.status_code == 200
+    assert approve_res.json()["items"][0]["status"] == "approved"
+
+    # Once approved, employee cannot append another manual-day on the approved date (409)
+    res_after_approve = client.post(
+        "/api/v1/attendance/manual-day",
+        json={
+            "local_date": "2026-11-23",
+            "clock_in_time": "18:00",
+            "clock_out_time": "19:00",
+            "work_mode": "onsite",
+            "note": "Intento tras aprobar",
+        },
+        headers=emp_h,
+    )
+    assert res_after_approve.status_code == 409
+
+    # HR submitting a manual-day for an employee is approved directly
+    res_hr = client.post(
+        "/api/v1/attendance/manual-day",
+        json={
+            "employee_id": str(emp1.id),
+            "local_date": "2026-11-22",
+            "clock_in_time": "09:00",
+            "clock_out_time": "17:00",
+            "work_mode": "onsite",
+            "note": "Registro RRHH",
+        },
+        headers=hr_h,
+    )
+    assert res_hr.status_code == 201
+    assert res_hr.json()["approval_status"] == "approved"
+
+    # 2. Employee directory incomplete_only=true filters employees missing NIE/DNI, NAF, or IBAN
+    # Ensure emp1 has all 3 identifiers and emp2 is missing NAF
+    emp_repo = env["emp_repo"]
+    emp2: Employee = env["emp2"]
+    emp_repo.employees[emp1.id] = replace(
+        emp1,
+        nie_dni_enc=b"enc-nie",
+        naf_enc=b"enc-naf",
+        iban_enc=b"enc-iban",
+    )
+    emp_repo.employees[emp2.id] = replace(
+        emp2,
+        naf_enc=None,
+    )
+    all_res = client.get("/api/v1/employees", headers=hr_h)
+    assert all_res.status_code == 200
+    assert all_res.json()["total"] == 3
+
+    inc_res = client.get("/api/v1/employees?incomplete_only=true", headers=hr_h)
+    assert inc_res.status_code == 200
+    inc_ids = {item["id"] for item in inc_res.json()["items"]}
+    assert str(emp1.id) not in inc_ids
+    assert str(emp2.id) in inc_ids

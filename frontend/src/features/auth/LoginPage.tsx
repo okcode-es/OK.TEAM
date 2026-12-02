@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { CheckCircle2, Eye, EyeOff, Loader2, X, Zap } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { useAuth } from '@/features/auth/AuthContext'
 import { LoginFluidBackdrop } from '@/features/auth/LoginFluidBackdrop'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n'
@@ -241,12 +242,9 @@ export function LoginPage() {
             </div>
 
             {errorMessage && (
-              <div
-                role="alert"
-                className="mb-5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert" className="mb-5">
                 {errorMessage}
-              </div>
+              </InlineNotice>
             )}
 
             <form onSubmit={handleSupabaseSubmit} className="space-y-5">

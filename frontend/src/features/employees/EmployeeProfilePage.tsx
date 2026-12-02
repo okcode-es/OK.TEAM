@@ -12,7 +12,6 @@ import {
   EyeOff,
   FileSpreadsheet,
   FileText,
-  Lock,
   MapPin,
   PhoneCall,
   ShieldAlert,
@@ -45,6 +44,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -61,6 +61,8 @@ import { ProfileAttendanceTab } from '@/features/employees/ProfileAttendanceTab'
 import { ProfileDocumentsTab } from '@/features/employees/ProfileDocumentsTab'
 import { ProfileLeavesTab } from '@/features/employees/ProfileLeavesTab'
 import { formatUtcDateTime, isImeComposing } from '@/lib/ime'
+import { formatIsoDateLocale } from '@/lib/spain'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 const REVEAL_DURATION_SECONDS = 15
@@ -127,7 +129,6 @@ export function EmployeeProfilePage({
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
-  const [savedNotice, setSavedNotice] = useState(false)
 
   const [selectedPrimaryTab, setPrimaryTab] = useState<PrimaryTab>('personal')
   const [personalSubTab, setPersonalSubTab] =
@@ -172,7 +173,6 @@ export function EmployeeProfilePage({
   // Kiosk PIN management (owner / hr / in-scope store_manager)
   const [kioskPinInput, setKioskPinInput] = useState('')
   const [kioskPinSaving, setKioskPinSaving] = useState(false)
-  const [kioskPinNotice, setKioskPinNotice] = useState<string | null>(null)
   const [kioskPinError, setKioskPinError] = useState<string | null>(null)
 
   // Payslips (Nóminas) inside HR info
@@ -361,7 +361,6 @@ export function EmployeeProfilePage({
     if (!canManage) return
     setSaving(true)
     setErrorBanner(null)
-    setSavedNotice(false)
     try {
       const { data, error } = await apiClient.PATCH(
         '/api/v1/employees/{employee_id}',
@@ -396,7 +395,7 @@ export function EmployeeProfilePage({
         },
       )
       if (error || !data) {
-        setErrorBanner(extractApiError(error, t('common.error')))
+        toast.error(extractApiError(error, t('common.error')))
         return
       }
       setEmployee(data)
@@ -404,7 +403,7 @@ export function EmployeeProfilePage({
       setDecryptedPii(null)
       setRevealSecondsLeft(0)
       setIsEditing(false)
-      setSavedNotice(true)
+      toast.success(t('employees.profile.savedSuccess'))
     } finally {
       setSaving(false)
     }
@@ -413,7 +412,6 @@ export function EmployeeProfilePage({
   const handleSaveKioskPin = async (clearPin: boolean) => {
     if (!employee) return
     setKioskPinError(null)
-    setKioskPinNotice(null)
     const trimmed = kioskPinInput.trim()
     if (!clearPin && !/^\d{4,6}$/.test(trimmed)) {
       setKioskPinError(t('employees.profile.kioskPin.formatError'))
@@ -429,12 +427,12 @@ export function EmployeeProfilePage({
         },
       )
       if (error || !data) {
-        setKioskPinError(extractApiError(error, t('errors.GENERIC')))
+        toast.error(extractApiError(error, t('errors.GENERIC')))
         return
       }
       setEmployee(data)
       setKioskPinInput('')
-      setKioskPinNotice(
+      toast.success(
         clearPin
           ? t('employees.profile.kioskPin.clearedNotice')
           : t('employees.profile.kioskPin.savedNotice'),
@@ -454,11 +452,12 @@ export function EmployeeProfilePage({
     )
     setTerminateDialogOpen(false)
     if (error || !data) {
-      setErrorBanner(extractApiError(error, t('common.error')))
+      toast.error(extractApiError(error, t('common.error')))
       return
     }
     setEmployee(data)
     syncForm(data)
+    toast.success(t('employees.profile.savedSuccess'))
   }
 
   const handleAnonymizeConfirm = async () => {
@@ -470,13 +469,14 @@ export function EmployeeProfilePage({
     )
     setAnonymizeDialogOpen(false)
     if (error || !data) {
-      setErrorBanner(extractApiError(error, t('common.error')))
+      toast.error(extractApiError(error, t('common.error')))
       return
     }
     setEmployee(data)
     syncForm(data)
     setDecryptedPii(null)
     setRevealSecondsLeft(0)
+    toast.success(t('employees.profile.savedSuccess'))
   }
 
   const retentionExpired =
@@ -638,7 +638,7 @@ export function EmployeeProfilePage({
                   <div className="text-slate-500 tabular-nums">
                     {isEs ? 'Alta' : '入职日期'}:{' '}
                     <span className="font-medium text-slate-800">
-                      {employee.hire_date}
+                      {formatIsoDateLocale(employee.hire_date, locale)}
                     </span>
                   </div>
                   <div className="text-slate-500 tabular-nums">
@@ -677,28 +677,15 @@ export function EmployeeProfilePage({
             </div>
 
             {isFrozen && (
-              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">
-                <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t('employees.profile.frozenBanner')}</span>
-              </div>
+              <InlineNotice tone="danger" role="status">
+                {t('employees.profile.frozenBanner')}
+              </InlineNotice>
             )}
 
             {errorBanner && (
-              <div
-                role="alert"
-                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700"
-              >
+              <InlineNotice tone="danger" role="alert">
                 {errorBanner}
-              </div>
-            )}
-
-            {savedNotice && (
-              <div
-                role="status"
-                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-700"
-              >
-                {t('employees.profile.savedSuccess')}
-              </div>
+              </InlineNotice>
             )}
 
             {/* Tab Content */}
@@ -769,7 +756,6 @@ export function EmployeeProfilePage({
                             size="sm"
                             variant="outline"
                             onClick={() => {
-                              setSavedNotice(false)
                               setIsEditing(true)
                             }}
                             className="h-9 text-xs"
@@ -900,7 +886,7 @@ export function EmployeeProfilePage({
                                 />
                               ) : (
                                 <div className="text-sm font-medium text-slate-900 tabular-nums">
-                                  {employee.birth_date || '—'}
+                                  {formatIsoDateLocale(employee.birth_date, locale)}
                                 </div>
                               )}
                             </div>
@@ -1033,7 +1019,7 @@ export function EmployeeProfilePage({
                                     />
                                   ) : (
                                     <div className="text-sm font-medium text-slate-900 tabular-nums">
-                                      {employee.hire_date}
+                                      {formatIsoDateLocale(employee.hire_date, locale)}
                                     </div>
                                   )}
                                 </div>
@@ -1223,7 +1209,10 @@ export function EmployeeProfilePage({
                                     />
                                   ) : (
                                     <div className="text-sm font-medium text-slate-900 tabular-nums">
-                                      {employee.work_permit_expiry_date || '—'}
+                                      {formatIsoDateLocale(
+                                        employee.work_permit_expiry_date,
+                                        locale,
+                                      )}
                                     </div>
                                   )}
                                 </div>
@@ -1243,7 +1232,10 @@ export function EmployeeProfilePage({
                                     />
                                   ) : (
                                     <div className="text-sm font-medium text-slate-900 tabular-nums">
-                                      {employee.contract_end_date || '—'}
+                                      {formatIsoDateLocale(
+                                        employee.contract_end_date,
+                                        locale,
+                                      )}
                                     </div>
                                   )}
                                 </div>
@@ -1275,17 +1267,9 @@ export function EmployeeProfilePage({
                                   {t('employees.profile.kioskPin.description')}
                                 </p>
                                 {kioskPinError && (
-                                  <div
-                                    role="alert"
-                                    className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-                                  >
+                                  <InlineNotice tone="danger" role="alert">
                                     {kioskPinError}
-                                  </div>
-                                )}
-                                {kioskPinNotice && (
-                                  <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
-                                    {kioskPinNotice}
-                                  </div>
+                                  </InlineNotice>
                                 )}
                                 {employee.employment_status !== 'terminated' &&
                                   !employee.anonymized_at &&
@@ -1453,12 +1437,9 @@ export function EmployeeProfilePage({
                                     : '工资单 (Nóminas)'}
                                 </div>
                                 {payslipsError && (
-                                  <div
-                                    role="alert"
-                                    className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-                                  >
+                                  <InlineNotice tone="danger" role="alert">
                                     {payslipsError}
-                                  </div>
+                                  </InlineNotice>
                                 )}
                                 {payslipsLoading ? (
                                   <Skeleton className="h-24 w-full rounded-lg" />

@@ -4,6 +4,7 @@ import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { AppShell, type NavSection } from '@/components/layout/AppShell'
 import { MobileAppsHub } from '@/components/layout/MobileAppsHub'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Toaster } from '@/components/ui/Toaster'
 import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { AuthProvider, useAuth } from '@/features/auth/AuthContext'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -279,6 +280,7 @@ export function App() {
       <AuthProvider>
         <ClockStateProvider>
           <WorkspaceRouter />
+          <Toaster />
         </ClockStateProvider>
       </AuthProvider>
     </ErrorBoundary>

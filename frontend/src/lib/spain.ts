@@ -40,3 +40,63 @@ export function formatSignedSaldoMinutes(saldoMinutes: number): string {
   const minutes = abs % 60
   return `${sign}${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}min`
 }
+
+const CJK_CHAR_RE = /[\u3400-\u4DBF\u4E00-\u9FFF]/
+
+/**
+ * Site-wide avatar placeholder initials rule:
+ * - Chinese / CJK names -> single surname character ("林小红" -> "林")
+ * - Latin names -> first + last initials ("Carlos Manager" -> "CM")
+ */
+export function extractInitials(name: string): string {
+  const cleaned = name.trim()
+  if (!cleaned) return '?'
+
+  const chars = Array.from(cleaned)
+  if (CJK_CHAR_RE.test(chars[0] ?? '')) {
+    return chars[0]
+  }
+  const cjkMatch = cleaned.match(CJK_CHAR_RE)
+  if (cjkMatch) {
+    return cjkMatch[0]
+  }
+
+  const parts = cleaned.split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) {
+    const first = Array.from(parts[0])[0] ?? ''
+    const last = Array.from(parts[parts.length - 1])[0] ?? ''
+    return `${first}${last}`.toUpperCase()
+  }
+  return chars.slice(0, 2).join('').toUpperCase()
+}
+
+/**
+ * Capitalizes only the first Unicode letter of a string so Spanish dates keep
+ * lowercase month names and prepositions (e.g. "Martes, 1 de diciembre de 2026").
+ */
+export function capitalizeFirstLetter(value: string): string {
+  if (!value) return value
+  return value.charAt(0).toUpperCase() + value.slice(1)
+}
+
+/**
+ * Formats an ISO YYYY-MM-DD date string in locale-native form:
+ * - es-ES -> DD/MM/YYYY (e.g. "28/11/1990")
+ * - zh-CN -> YYYY-MM-DD (e.g. "1990-11-28")
+ */
+export function formatIsoDateLocale(
+  isoDate: string | null | undefined,
+  locale: string,
+  emptyFallback = '—',
+): string {
+  if (!isoDate) return emptyFallback
+  const trimmed = isoDate.trim()
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed)
+  if (!match) return trimmed
+  const [, year, month, day] = match
+  if (locale.startsWith('es')) {
+    return `${day}/${month}/${year}`
+  }
+  return `${year}-${month}-${day}`
+}
+
