@@ -1,4 +1,14 @@
-# okTeam handoff — manual-day review, global toast system & promo studio
+# okTeam handoff — enterprise UserAvatar upgrade, manual-day review & promo studio
+
+## Enterprise Smart Avatar & Dynamic Status Badge Upgrade (2026-12-02)
+
+- **Canonical UI Primitive (`frontend/src/components/ui/user-avatar.tsx`, removed legacy `frontend/src/components/common/UserAvatar.tsx`)**:
+  - **Smart Fallback Initials (`frontend/src/lib/spain.ts` `extractInitials(name, fullName)`)**: CJK names render single surname character (`林小红` → `林`, `周明` → `周`); Latin names render first + last initials (`Javier Morales` → `JM`, `Elena Chen` → `EC`), automatically falling back to `fullName` when `preferred_name` is a single-word Latin nickname (`Javi` + `Javier Morales` → `JM`); empty renders `?`.
+  - **4-Group Deterministic Hash 3D Micro-Gradients (`AVATAR_GRADIENT_PALETTE`, `getAvatarGradientIndex`)**: Hashes `id || fullName || name` (`(hash >>> 0) % 4`) into Cobalt (`from-blue-600 to-indigo-700`), Emerald (`from-emerald-500 to-teal-700`), Amber (`from-amber-500 to-orange-600`), and Deep Indigo (`from-indigo-500 to-blue-800`) with `shadow-inner ring-1 ring-white/10` and crisp white semibold uppercase initials (`drop-shadow-[0_1px_1px_rgba(0,0,0,0.15)]`).
+  - **Bottom-Right Status Badge Overlay (`status-badge`)**: 20%–25% avatar size (`border-2 border-white bg-clip-border`, dark-surface override via `statusBorderClassName="border-slate-950"`): `working`/`remote` (`bg-emerald-500` + `motion-safe:animate-pulse motion-safe:[animation-duration:15s]`), `on_break` (`bg-amber-400`), `vacation` (`bg-sky-400`), `absence` (`bg-rose-500`), `absenteeism` (`bg-slate-300`); hidden when omitted or unknown.
+  - **Photo Fault Tolerance**: `<img>` uses `aspect-square h-full w-full rounded-full object-cover border border-slate-200/40` with `onError` seamless fallback to the hash 3D gradient placeholder.
+- **Site-Wide Unification**: Updated `AppShell.tsx`, `QuickClockBar.tsx`, `DashboardPage.tsx` (Celebrations, Who's In preview & drawer status badges, Personal Quick Card live status), `EmployeeProfilePage.tsx`, `EmployeesPage.tsx`, `OrgChartPublicDrawer.tsx`, `OrgChartView.tsx`, `TeamCalendarGantt.tsx`, and `orgChartExport.ts` (matching SVG `<linearGradient>` defs), plus updated `.ai/skills/okteam-ui-craft/SKILL.md`.
+- **Verification**: `.\scripts\quality-gate.ps1 -Scope frontend` (`tsc --noEmit` + `eslint` 0 errors), `docker compose up -d --build --no-deps frontend`, and Chrome DevTools 1440×900 inspection across Admin Dashboard, Who's In drawer (`working` 15s pulse + `on_break` amber badge), and Employees table (all 4 gradients, `林/周/CM/LF/JM/SW/PR/CD/AN`, 0 overflow, 0 console errors).
 
 ## Manual-Day Approval Flow, Incomplete Profile Filter & Global Toast Unification (2026-12-02)
 

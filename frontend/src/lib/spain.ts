@@ -46,28 +46,43 @@ const CJK_CHAR_RE = /[\u3400-\u4DBF\u4E00-\u9FFF]/
 /**
  * Site-wide avatar placeholder initials rule:
  * - Chinese / CJK names -> single surname character ("林小红" -> "林")
- * - Latin names -> first + last initials ("Carlos Manager" -> "CM")
+ * - Latin names -> first + last initials ("Javier Morales" -> "JM", "Elena Chen" -> "EC")
+ * - When a single-word Latin preferred name (e.g. "Javi") is paired with a multi-word fullName
+ *   ("Javier Morales"), falls back to fullName so initials are "JM" instead of "JA".
+ * - Empty -> "?"
  */
-export function extractInitials(name: string): string {
-  const cleaned = name.trim()
-  if (!cleaned) return '?'
+export function extractInitials(
+  name?: string | null,
+  fullName?: string | null,
+): string {
+  const primary = (name ?? '').trim()
+  const secondary = (fullName ?? '').trim()
+  if (!primary && !secondary) return '?'
 
-  const chars = Array.from(cleaned)
-  if (CJK_CHAR_RE.test(chars[0] ?? '')) {
-    return chars[0]
-  }
-  const cjkMatch = cleaned.match(CJK_CHAR_RE)
-  if (cjkMatch) {
-    return cjkMatch[0]
+  for (const candidate of [primary, secondary]) {
+    if (!candidate) continue
+    const chars = Array.from(candidate)
+    if (CJK_CHAR_RE.test(chars[0] ?? '')) {
+      return chars[0]
+    }
+    const cjkMatch = candidate.match(CJK_CHAR_RE)
+    if (cjkMatch) {
+      return cjkMatch[0]
+    }
   }
 
-  const parts = cleaned.split(/\s+/).filter(Boolean)
-  if (parts.length >= 2) {
-    const first = Array.from(parts[0])[0] ?? ''
-    const last = Array.from(parts[parts.length - 1])[0] ?? ''
-    return `${first}${last}`.toUpperCase()
+  for (const candidate of [primary, secondary]) {
+    if (!candidate) continue
+    const parts = candidate.split(/\s+/).filter(Boolean)
+    if (parts.length >= 2) {
+      const first = Array.from(parts[0])[0] ?? ''
+      const last = Array.from(parts[parts.length - 1])[0] ?? ''
+      return `${first}${last}`.toUpperCase()
+    }
   }
-  return chars.slice(0, 2).join('').toUpperCase()
+
+  const fallback = primary || secondary
+  return Array.from(fallback).slice(0, 2).join('').toUpperCase()
 }
 
 /**

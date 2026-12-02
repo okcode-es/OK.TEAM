@@ -37,7 +37,7 @@ import { useTranslation } from 'react-i18next'
 import { apiClient, extractApiError } from '@/api/client'
 import type { OrgChartNodePublic, OrgChartResponse } from '@/api/types'
 import { EmptyState } from '@/components/common/EmptyState'
-import { UserAvatar } from '@/components/common/UserAvatar'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -749,6 +749,7 @@ export function OrgChartView({ onOpenFullProfile }: OrgChartViewProps) {
           {/* Card Header */}
           <div className="flex items-center gap-2.5">
             <UserAvatar
+              id={node.id}
               avatarUrl={node.avatar_url}
               name={node.full_name}
               size="sm"
@@ -948,6 +949,7 @@ export function OrgChartView({ onOpenFullProfile }: OrgChartViewProps) {
                         className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-blue-50/60 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none"
                       >
                         <UserAvatar
+                          id={item.id}
                           avatarUrl={item.avatar_url}
                           name={item.full_name}
                           size="xs"

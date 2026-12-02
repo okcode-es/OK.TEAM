@@ -1,3 +1,7 @@
+import {
+  AVATAR_GRADIENT_PALETTE,
+  getAvatarGradientIndex,
+} from '@/components/ui/user-avatar'
 import { extractInitials } from '@/lib/spain'
 import type {
   OrgChartLayoutResult,
@@ -43,6 +47,7 @@ function renderCardSvg(
   const avatarCx = x + 32
   const avatarCy = y + 32
   const initials = escapeXml(extractInitials(node.full_name))
+  const gradientIdx = getAvatarGradientIndex(node.id || node.full_name)
   const fullName = escapeXml(truncateText(node.full_name, 22))
 
   const lines: string[] = []
@@ -85,8 +90,8 @@ function renderCardSvg(
   return `
     <g${opacityAttr}>
       <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
-      <circle cx="${avatarCx}" cy="${avatarCy}" r="16" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1" />
-      <text x="${avatarCx}" y="${avatarCy + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="#1D4ED8">${initials}</text>
+      <circle cx="${avatarCx}" cy="${avatarCy}" r="16" fill="url(#okteam-avatar-grad-${gradientIdx})" stroke="rgba(255,255,255,0.2)" stroke-width="1" />
+      <text x="${avatarCx}" y="${avatarCy + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="#FFFFFF">${initials}</text>
       <text x="${x + 56}" y="${y + 36}" font-size="13" font-weight="600" fill="#0F172A">${fullName}</text>
       ${lines.join('\n      ')}
       <rect x="${pillX}" y="${pillY}" width="${pillWidth}" height="${pillHeight}" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1" />
@@ -141,8 +146,16 @@ export function buildOrgChartSvgDocument({
     `
   }
 
+  const avatarGradientDefs = AVATAR_GRADIENT_PALETTE.map(
+    (g, idx) =>
+      `<linearGradient id="okteam-avatar-grad-${idx}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${g.from}" /><stop offset="100%" stop-color="${g.to}" /></linearGradient>`,
+  ).join('\n    ')
+
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    ${avatarGradientDefs}
+  </defs>
   <rect width="${svgWidth}" height="${svgHeight}" fill="#F3F5F9" />
   <text x="${padding}" y="${padding + 22}" font-size="18" font-weight="700" fill="#0F172A">${escapeXml(tenantTradeName)}</text>
   <text x="${padding}" y="${padding + 42}" font-size="12" fill="#475569">${escapeXml(totalEmployeesLabel)} · ${escapeXml(exportDateLabel)}</text>

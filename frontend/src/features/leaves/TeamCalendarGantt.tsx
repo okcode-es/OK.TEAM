@@ -14,7 +14,7 @@ import type {
   TeamCalendarResponse,
 } from '@/api/types'
 import { EmptyState } from '@/components/common/EmptyState'
-import { UserAvatar } from '@/components/common/UserAvatar'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { InlineNotice } from '@/components/ui/inline-notice'
@@ -488,8 +488,10 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
                     {/* Sticky Left Member Cell */}
                     <div className="sticky left-0 z-20 flex w-56 shrink-0 items-center gap-2.5 border-r border-slate-200 bg-white px-4 py-2.5">
                       <UserAvatar
+                        id={member.employee_id}
                         avatarUrl={member.avatar_url}
                         name={member.preferred_name || member.full_name}
+                        fullName={member.full_name}
                         size="sm"
                       />
                       <div className="min-w-0">

@@ -42,7 +42,7 @@ import type {
   WorkScheduleType,
 } from '@/api/types'
 import { EmptyState } from '@/components/common/EmptyState'
-import { UserAvatar } from '@/components/common/UserAvatar'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -441,8 +441,10 @@ export function EmployeesPage() {
         cell: ({ row }) => (
           <div className="flex items-center gap-2.5">
             <UserAvatar
+              id={row.original.id}
               avatarUrl={row.original.avatar_url}
               name={row.original.preferred_name || row.original.full_name}
+              fullName={row.original.full_name}
               size="sm"
             />
             <div className="flex flex-col">
@@ -1190,6 +1192,7 @@ export function EmployeesPage() {
                           <TableCell className="text-sm whitespace-nowrap">
                             <div className="flex items-center gap-2.5">
                               <UserAvatar
+                                id={node.id}
                                 avatarUrl={node.avatar_url}
                                 name={node.full_name}
                                 size="sm"
@@ -1255,8 +1258,10 @@ export function EmployeesPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
                       <UserAvatar
+                        id={emp.id}
                         avatarUrl={emp.avatar_url}
                         name={emp.preferred_name || emp.full_name}
+                        fullName={emp.full_name}
                         size="md"
                       />
                       <div className="min-w-0">

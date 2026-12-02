@@ -26,7 +26,7 @@ import {
   X,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { UserAvatar } from '@/components/common/UserAvatar'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
 import { MobileClockFloatingBar } from '@/components/layout/MobileClockFloatingBar'
 import { QuickClockBar } from '@/components/layout/QuickClockBar'
@@ -466,8 +466,8 @@ export function AppShell({
                 <li>
                   •{' '}
                   {isEs
-                    ? 'Haga clic en su avatar para abrir su perfil 360°.'
-                    : '点击左下角头像可直达个人 360° 档案页。'}
+                    ? 'Haga clic en su avatar para abrir su perfil.'
+                    : '点击左下角头像可直达我的档案页。'}
                 </li>
               </ul>
             </div>
@@ -492,9 +492,13 @@ export function AppShell({
                 className="rounded-full ring-1 ring-slate-700 transition-opacity hover:opacity-90"
               >
                 <UserAvatar
+                  id={employee?.id ?? activeTenant?.tenant_id}
                   avatarUrl={employee?.avatar_url}
                   name={displayName}
+                  fullName={employee?.full_name}
                   size="sm"
+                  status={clockState?.status}
+                  statusBorderClassName="border-slate-950"
                 />
               </button>
               {showSidebarMiniClock && (
@@ -559,10 +563,13 @@ export function AppShell({
                   title={displayName}
                 >
                   <UserAvatar
+                    id={employee?.id ?? activeTenant?.tenant_id}
                     avatarUrl={employee?.avatar_url}
                     name={displayName}
+                    fullName={employee?.full_name}
                     size="sm"
-                    className="border-slate-700"
+                    status={clockState?.status}
+                    statusBorderClassName="border-slate-950"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-xs font-medium text-white">

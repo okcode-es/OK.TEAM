@@ -33,7 +33,7 @@ import type {
   WhoIsInStatus,
 } from '@/api/types'
 import { EmptyState } from '@/components/common/EmptyState'
-import { UserAvatar } from '@/components/common/UserAvatar'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import type { NavSection } from '@/components/layout/AppShell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -134,7 +134,12 @@ export function DashboardPage({
 }: DashboardPageProps) {
   const { t, i18n } = useTranslation()
   const { activeTenant } = useAuth()
-  const { myDashboard, loading: myLoading, refreshClockState } = useClockState()
+  const {
+    myDashboard,
+    clockState,
+    loading: myLoading,
+    refreshClockState,
+  } = useClockState()
 
   const locale = i18n.language || 'zh-CN'
   const isEs = locale.startsWith('es')
@@ -410,8 +415,10 @@ export function DashboardPage({
               <div className="flex min-w-0 items-center gap-3">
                 <div className="relative shrink-0">
                   <UserAvatar
+                    id={item.employee_id}
                     avatarUrl={item.avatar_url}
                     name={item.preferred_name || item.full_name}
+                    fullName={item.full_name}
                     size="sm"
                   />
                   <span
@@ -778,8 +785,10 @@ export function DashboardPage({
                                 {group.preview_members.slice(0, 4).map((m) => (
                                   <UserAvatar
                                     key={m.employee_id}
+                                    id={m.employee_id}
                                     avatarUrl={m.avatar_url}
                                     name={m.preferred_name || m.full_name}
+                                    fullName={m.full_name}
                                     size="xs"
                                     className="ring-2 ring-white"
                                   />
@@ -1301,12 +1310,15 @@ export function DashboardPage({
                         className="flex w-full items-center gap-3 text-left transition-opacity hover:opacity-85"
                       >
                         <UserAvatar
+                          id={myDashboard.employee.id}
                           avatarUrl={myDashboard.employee.avatar_url}
                           name={
                             myDashboard.employee.preferred_name ||
                             myDashboard.employee.full_name
                           }
+                          fullName={myDashboard.employee.full_name}
                           size="md"
+                          status={clockState?.status}
                         />
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-semibold text-slate-900">
@@ -1432,9 +1444,17 @@ export function DashboardPage({
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <UserAvatar
+                      id={m.employee_id}
                       avatarUrl={m.avatar_url}
                       name={m.preferred_name || m.full_name}
+                      fullName={m.full_name}
                       size="sm"
+                      status={activeWhoGroup?.status}
+                      statusLabel={
+                        activeWhoGroup
+                          ? t(`dashboard.whoIsIn.statuses.${activeWhoGroup.status}`)
+                          : undefined
+                      }
                     />
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium text-slate-900">

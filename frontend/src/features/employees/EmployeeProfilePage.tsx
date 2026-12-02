@@ -30,7 +30,7 @@ import type {
   WorkScheduleType,
 } from '@/api/types'
 import { EmptyState } from '@/components/common/EmptyState'
-import { UserAvatar } from '@/components/common/UserAvatar'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -561,10 +561,11 @@ export function EmployeeProfilePage({
                 <div className="flex items-start gap-4">
                   <div className="relative shrink-0">
                     <UserAvatar
+                      id={employee.id}
                       avatarUrl={employee.avatar_url}
                       name={employee.preferred_name || employee.full_name}
-                      size="lg"
-                      className="h-16 w-16 text-lg"
+                      fullName={employee.full_name}
+                      size="xl"
                     />
                     {canEditAvatar && (
                       <button

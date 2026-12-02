@@ -34,7 +34,7 @@ description: >-
 - **数字排版**：所有工时、时间、日期、薪资、人数、周次、统计数值**强制添加 `tabular-nums`**，保证纵向对齐。
 - **无障碍对比度红线（WCAG AA）**：纯白底色上的辅助说明与表头最低使用 `text-slate-500`（≥ 4.5:1），正文与底部合规条款建议使用 `text-slate-600`，严禁将 `text-slate-400` 用于需要用户阅读的正文/条款。
 - **绝对禁止清单**：
-  - 禁止暗黑背景主工作区、禁止浅蓝侧边栏、禁止任何紫蓝渐变/渐变背景/渐变文字/发光霓虹效果。
+  - 禁止暗黑背景主工作区、禁止浅蓝侧边栏、禁止大面积紫蓝渐变背景/渐变文字/发光霓虹效果（仅允许 `<UserAvatar />` 无图占位使用下述 4 组确定性哈希微渐变）。
   - 禁止使用 Emoji 作为功能图标（统一使用 `lucide-react` 16px/20px 细线图标）。
   - 禁止重阴影与超过 1 层阴影嵌套（卡片仅限极柔弥散 `shadow-[0_2px_12px_rgba(15,23,42,0.04)]`，Popovers/Drawers/Dialogs 仅限单层柔和阴影）。
   - 禁止向界面透出任何原始后端英文异常或 JS 堆栈（所有异常必须走 `errorTranslator.ts` 与全局 `ErrorBoundary`）。
@@ -47,7 +47,11 @@ description: >-
 - **拒绝“彩色气泡墙”与孤立大号 `0`**：状态分布列表（如 `Who's in`）严禁使用带边框彩色文字胶囊与孤立大号黑字 `0`；统一采用 `divide-y divide-slate-100` 极简双行列表——左侧柔和浅灰圆圈（`w-8 h-8 rounded-full bg-slate-50`）内嵌 `8px` 语义实心圆点，中间加粗状态名 + 浅灰人数（`1 人` / `无人` / `1 empleado` / `Nadie`），右侧仅在 `count > 0` 时展示重叠圆形头像与浅灰 `+N`，人数为 `0` 时右侧彻底留白。
 - **双视角组件复用与主次分层**：同一业务模块（如节假日列表 `HolidayListCard`）在管理员与员工工作台必须复用同一组件，严禁手写两套割裂样式；日期徽章必须拉出主次（仅最近第 1 条用企业钴蓝实心 `bg-blue-600 text-white rounded-xl`，其余用柔和浅灰 `bg-slate-100 text-slate-700`），右侧配浅灰圆角倒计时胶囊（`tabular-nums`）。
 - **释放首屏高度**：工作台轻量筛选器（门店 / 部门下拉框）直接并入问候语行右侧与视角切换器对齐，严禁在页面正中横亘整条大白框搜索条割裂首屏。
-- **全站统一无头像占位规则（`UserAvatar`）**：中文/CJK 姓名**仅显示首字姓氏**（如 `林小红` → `林`，严禁截断为 `林小`）；纯拉丁字母姓名显示名与姓首字母（如 `Carlos Manager` → `CM`）。
+- **全站统一企业级智能头像与动态状态徽章（`src/components/ui/user-avatar.tsx`）**：全站所有员工/用户头像必须统一使用 `<UserAvatar id="..." name="..." avatarUrl="..." size="xs|sm|md|lg|xl" status="..." />`（纯 CSS 渐变 + Tailwind 圆形布局，零重依赖）：
+  - **智能占位符（Fallback Initials）**：中文/CJK 姓名**仅显示首字姓氏**（如 `林小红` → `林`、`周明` → `周`、`陈莉` → `陈`，严禁截断为 `林小`）；纯拉丁/西语/英文姓名显示首字与尾字首字母大写缩写（如 `Javier Morales` → `JM`、`Elena Chen` → `EC`）；无名无姓展示 `?`。
+  - **哈希渐变 3D 质感（Gradient Hash Fallbacks）**：无真实照片或加载失败时严禁灰底剪影，按 `id || name` 确定性哈希取模 `4` 分配 4 组微渐变——`0` 钴蓝（`from-blue-600 to-indigo-700`）、`1` 翡翠（`from-emerald-500 to-teal-700`）、`2` 琥珀（`from-amber-500 to-orange-600`）、`3` 深蓝（`from-indigo-500 to-blue-800`）；容器配 `shadow-inner ring-1 ring-white/10`，文字使用 `text-white font-semibold font-sans uppercase` + `drop-shadow-[0_1px_1px_rgba(0,0,0,0.15)]` 微立体感，并按尺寸等比缩放（`md` 40px 对应 `text-sm`）。
+  - **右下角动态状态徽章（`status-badge`）**：传入 `status` 时在右下角渲染占头像尺寸 `20%–25%` 的实心圆点（`absolute right-0 bottom-0 rounded-full border-2 border-white bg-clip-border`，暗色侧栏可用 `statusBorderClassName="border-slate-950"`）：`working/remote` 翡翠绿 `bg-emerald-500` + 15s 克制呼吸动效（`motion-safe:animate-pulse motion-safe:[animation-duration:15s]`）、`on_break` 琥珀黄 `bg-amber-400`、`vacation` 天蓝 `bg-sky-400`、`absence` 玫瑰红 `bg-rose-500`、`absenteeism` 浅灰 `bg-slate-300`；未传或未知状态时完全隐藏。
+  - **照片容错**：真实照片使用 `aspect-square w-full h-full rounded-full object-cover border border-slate-200/40`，内置 `onError` 无缝降级至对应哈希 3D 占位符。
 - **零英文合规预警泄露 + 西语日期规范**：后端生成的劳动法预警、考勤修正等通知文案在前端渲染前必须经统一双语翻译器（`notificationTranslator.ts`）映射至 `zh-CN` / `es-ES` i18n 并设安全兜底；西语长日期严禁使用 CSS `capitalize`（会导致 `De Diciembre De`），须用 `capitalizeFirstLetter()` 仅首字母大写（`Martes, 1 de diciembre de 2026`）；西语档案/列表短日期统一用 `formatIsoDateLocale()` 输出 **`DD/MM/YYYY`**。
 - **既有达标页保护**：做局部 UI 精修时严禁顺手改动非目标已达标页面（如 `Organización`、`Perfil público`）的卡片圆角、表格行高与呼吸感，公共视觉改进通过共享原子组件自然继承。
 

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { OrgChartNodePublic } from '@/api/types'
-import { UserAvatar } from '@/components/common/UserAvatar'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -98,6 +98,7 @@ export function OrgChartPublicDrawer({
         <SheetHeader className="border-b border-slate-200 px-6 py-4">
           <div className="flex items-center gap-3.5 pr-6">
             <UserAvatar
+              id={node.id}
               avatarUrl={node.avatar_url}
               name={node.full_name}
               size="lg"
@@ -235,6 +236,7 @@ export function OrgChartPublicDrawer({
                 className="flex w-full items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-3 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
               >
                 <UserAvatar
+                  id={managerNode.id}
                   avatarUrl={managerNode.avatar_url}
                   name={managerNode.full_name}
                   size="sm"
@@ -280,6 +282,7 @@ export function OrgChartPublicDrawer({
                     className="flex w-full items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-2.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
                   >
                     <UserAvatar
+                      id={rep.id}
                       avatarUrl={rep.avatar_url}
                       name={rep.full_name}
                       size="sm"

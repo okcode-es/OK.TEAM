@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, LogOut, UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { UserAvatar } from '@/components/common/UserAvatar'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useClockState } from '@/features/clock/ClockStateContext'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n'
@@ -14,7 +14,7 @@ interface QuickClockBarProps {
 export function QuickClockBar({ onOpenProfile }: QuickClockBarProps) {
   const { t, i18n } = useTranslation()
   const { activeTenant, signOut } = useAuth()
-  const { employee } = useClockState()
+  const { employee, clockState } = useClockState()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
@@ -86,9 +86,12 @@ export function QuickClockBar({ onOpenProfile }: QuickClockBarProps) {
           className="flex items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
         >
           <UserAvatar
+            id={employee?.id ?? activeTenant?.tenant_id}
             avatarUrl={employee?.avatar_url}
             name={displayName}
+            fullName={employee?.full_name}
             size="sm"
+            status={clockState?.status}
           />
           <span className="max-w-36 truncate text-xs font-medium text-slate-700">
             {displayName}
