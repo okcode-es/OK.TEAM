@@ -1,4 +1,19 @@
-# okTeam handoff — enterprise UserAvatar upgrade, manual-day review & promo studio
+# okTeam handoff — Login Page Restored, UI/UX Kit & Enterprise Avatar
+
+## Login Page Restored to Original `HEAD` Fluid Design (2026-12-03)
+
+- Reverted `frontend/src/features/auth/LoginPage.tsx`, `frontend/src/features/auth/LoginFluidBackdrop.tsx`, `frontend/src/index.css`, and `frontend/src/i18n/locales/{zh-CN,es-ES}.json` to `HEAD` (original 45/55 split with pure-SVG sweeping fluid Bezier ribbons, brand headline, 3 trust bullets, and clean white login form; `1128 / 1128` i18n keys).
+- Preserved all unrelated UI-kit integrations (`EmptyState.tsx`, `AppShell.tsx`, `OnboardingPage.tsx`).
+
+## UI/UX Graphic Kit Integration (2026-12-02)
+
+- **Generated Assets (`frontend/public/assets/ui-kit/`)**:
+  - `empty-state-workspace.jpg` (4:3 editorial spot illustration on `#FFFFFF`), `onboarding-hr-flow.jpg` (16:9 Spanish 4-step HR workflow), `onboarding-hr-flow-zh.jpg` (16:9 Simplified Chinese 4-step HR workflow), and `login-kiosk-hero.jpg` (3:4 architectural dark-navy hero visual).
+- **Frontend Integration**:
+  - `frontend/src/components/common/EmptyState.tsx`: displays `empty-state-workspace.jpg` (`mix-blend-multiply`, `lazy`, `onError` fallback to `LucideIcon` badge, optional `showIllustration` / `illustrationSrc` props) across all 9 empty states site-wide.
+  - `frontend/src/features/auth/LoginPage.tsx`: renders `login-kiosk-hero.jpg` in a hairline-bordered architectural frame inside the desktop `#0B1120` brand panel.
+  - `frontend/src/components/layout/AppShell.tsx` & `frontend/src/features/auth/OnboardingPage.tsx`: render the locale-aware HR workflow diagram (`es-ES` → `onboarding-hr-flow.jpg`, `zh-CN` → `onboarding-hr-flow-zh.jpg`) inside the Help dialog and above the onboarding form.
+- **Verification**: `.\scripts\quality-gate.ps1 -Scope frontend` (`tsc --noEmit` + `eslint` 0 errors), `docker compose up -d --build --no-deps frontend`, and Chrome DevTools `1440×900` check confirmed Login visual balance (`scrollHeight === 900`, 0 overflow, 0 console errors) and HTTP 200 delivery for all 4 assets.
 
 ## Enterprise Smart Avatar & Dynamic Status Badge Upgrade (2026-12-02)
 
@@ -21,9 +36,8 @@
 - **Global Feedback & Locale Formatting Unification** (`frontend/src/components/ui/Toaster.tsx`, `frontend/src/components/ui/inline-notice.tsx`, `frontend/src/lib/toast.ts`, `frontend/src/lib/spain.ts`, `frontend/src/app/App.tsx`, feature pages & `frontend/src/i18n/locales/{zh-CN,es-ES}.json`):
   - Replaced scattered page-level status banners with a shared global `Toaster` + `InlineNotice` pattern across core pages.
   - Consolidated locale formatting helpers in `lib/spain.ts` (`extractInitials`, `capitalizeFirstLetter`, `formatIsoDateLocale`) and kept `zh-CN.json` / `es-ES.json` at `1128 / 1128` keys.
-- **Guardrails & Promo Studio Tooling** (`.ai/skills/okteam-ui-craft/SKILL.md`, `AGENTS.md`, `GEMINI.md`, `.gitignore`, `tools/promo-studio/`):
-  - Persisted v2.2 anti-AI-slop UI rules and token-saving execution guardrails.
-  - Added `tools/promo-studio/` (Playwright + FFmpeg promo video capture scripts); `.env.promo` and `tools/promo-studio/output/` are gitignored.
+- **Guardrails** (`.ai/skills/okteam-ui-craft/SKILL.md`, `AGENTS.md`, `GEMINI.md`):
+  - Persisted v2.2 anti-AI-slop UI rules and token-saving execution guardrails. (Rejected `tools/promo-studio/` and its `.gitignore` entries were removed on 2026-12-03.)
 - **Verification**: `.\scripts\sync-contracts.ps1`, `.\scripts\quality-gate.ps1 -Scope all` (domain purity 17 files, ruff, mypy 67 files, 152 backend tests, `tsc --noEmit`, `eslint` 0 errors), and i18n parity (`1128/1128`) all passed on 2026-12-02.
 
 ## Targeted UI De-AI Polish & Style Unification (2026-12-01)

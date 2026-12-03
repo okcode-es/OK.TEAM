@@ -435,9 +435,9 @@ export function AppShell({
             <div
               role="dialog"
               aria-label={isEs ? 'Ayuda y cumplimiento' : '帮助与合规提示'}
-              className="absolute bottom-14 left-2.5 z-50 w-64 rounded-2xl border border-slate-200/55 bg-white p-4 text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
+              className="absolute bottom-14 left-2.5 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200/55 bg-white p-4 text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
             >
-              <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-900">
                   {isEs ? 'Cumplimiento & Atajos' : '合规提示与快捷操作'}
                 </span>
@@ -449,6 +449,23 @@ export function AppShell({
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
+              </div>
+              <div className="mb-3 overflow-hidden rounded-xl border border-slate-200/70 bg-[#F3F5F9]">
+                <img
+                  src={
+                    isEs
+                      ? '/assets/ui-kit/onboarding-hr-flow.jpg'
+                      : '/assets/ui-kit/onboarding-hr-flow-zh.jpg'
+                  }
+                  alt={
+                    isEs
+                      ? 'Flujo laboral okTeam HR: Fichaje, Revisión, Turnos y ausencias, Cierre de nómina'
+                      : 'okTeam HR 考勤薪酬流程：考勤打卡、工时审核、排班与休假、薪资关账'
+                  }
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-video w-full object-cover select-none"
+                />
               </div>
               <ul className="space-y-1.5 text-[11px] leading-relaxed text-slate-600">
                 <li>

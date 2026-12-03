@@ -90,6 +90,23 @@ export function OnboardingPage() {
           </Button>
         </div>
 
+        <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-[#F3F5F9] shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
+          <img
+            src={
+              i18n.language === 'es-ES'
+                ? '/assets/ui-kit/onboarding-hr-flow.jpg'
+                : '/assets/ui-kit/onboarding-hr-flow-zh.jpg'
+            }
+            alt={
+              i18n.language === 'es-ES'
+                ? 'Flujo laboral okTeam HR: Fichaje, Revisión, Turnos y ausencias, Cierre de nómina'
+                : 'okTeam HR 考勤薪酬流程：考勤打卡、工时审核、排班与休假、薪资关账'
+            }
+            decoding="async"
+            className="aspect-video w-full object-cover select-none"
+          />
+        </div>
+
         <Card className="border-slate-200 bg-white shadow-none">
           <CardHeader className="space-y-2">
             <Badge

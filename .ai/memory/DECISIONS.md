@@ -111,3 +111,12 @@ A store manager can see the original leave type when the employee is within thei
 ## ADR-020: XLSX dependency for employee imports (2026-11-29)
 
 Template download and employee import depend on a domain protocol for workbook generation and parsing. FastAPI supplies the existing infrastructure module as the implementation. This keeps OOXML handling and its validation limits in one place and removes the application layer's dependency on infrastructure.
+
+## ADR-021: Free HR Pilot Deployment Stack — Option 1 (2026-12-02)
+- **Status**: Planned (Not yet executed)
+- **Context**: Before launching paid subscriptions (benchmarked against Spain retail SaaS pricing, e.g., Sesame HR at ~€3/seat + IVA for ~260 employees), the team plans to deploy a €0/month pilot environment for real HRs to test using fake/test data.
+- **Decision**: Adopt **Option 1**:
+  1. **Frontend**: Cloudflare Pages (`frontend/`, `npm ci && npm run build` -> `dist`, `VITE_DEV_AUTH_ENABLED=false`).
+  2. **Backend**: Koyeb Free (preferred, Frankfurt) or Render Free using `backend/Dockerfile` (`PORT=8000`, `APP_ENV=production`, `DEV_AUTH_ENABLED=false`, `TRUST_PROXY_HEADERS=true`, `STORAGE_BACKEND=supabase`).
+  3. **Database & Private Storage**: Supabase Free (EU Frankfurt) using **Session Pooler (`:5432`)** for IPv4-compatible `asyncpg` + private `compliance-documents` bucket.
+  4. **Keep-Alive**: UptimeRobot / Better Stack pinging `/api/v1/health` every 10 minutes.

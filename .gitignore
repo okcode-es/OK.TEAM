@@ -29,6 +29,40 @@ Thumbs.db
 .idea/
 *.log
 
-# Promo Studio
+# Marketing, Promo & Media Production Projects (keep GitHub code-only)
+marketing/
+tools/promo-studio/
 .env.promo
-tools/promo-studio/output/
+media/
+videos/
+recordings/
+screenshots/
+
+# Media, Audio, Video & Design Source Files (app UI assets live in frontend/public/)
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.m4v
+*.mp3
+*.wav
+*.ogg
+*.m4a
+*.aac
+*.flac
+*.srt
+*.vtt
+*.psd
+?*.ai
+*.aep
+*.prproj
+*.fig
+*.sketch
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.gif
+/*.pdf
+
