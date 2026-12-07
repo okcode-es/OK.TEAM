@@ -8,6 +8,7 @@ import {
 } from 'react'
 import {
   AlertTriangle,
+  CalendarPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +20,7 @@ import { useTranslation } from 'react-i18next'
 import { apiClient, extractApiError } from '@/api/client'
 import type {
   AlertSeverity,
+  CreateShiftRequest,
   EmployeeResponse,
   EmployeeScheduleRowResponse,
   ScheduleAlertResponse,
@@ -27,6 +29,8 @@ import type {
   StoreResponse,
   WeeklyScheduleResponse,
 } from '@/api/types'
+import { QuickScheduleSheet } from './QuickScheduleSheet'
+import { formatBatchResultToast } from './batchToast'
 import { EmployeeCombobox } from '@/components/EmployeeCombobox'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -73,6 +77,15 @@ function addDaysIso(isoDate: string, days: number): string {
   const [y, m, d] = isoDate.split('-').map(Number)
   const dt = new Date(Date.UTC(y, m - 1, d + days))
   return dt.toISOString().slice(0, 10)
+}
+
+function daysBetweenIso(startIso: string, endIso: string): number {
+  const [sy, sm, sd] = startIso.split('-').map(Number)
+  const [ey, em, ed] = endIso.split('-').map(Number)
+  if (!sy || !sm || !sd || !ey || !em || !ed) return 0
+  const sMs = Date.UTC(sy, sm - 1, sd)
+  const eMs = Date.UTC(ey, em - 1, ed)
+  return Math.round((eMs - sMs) / (24 * 60 * 60 * 1000))
 }
 
 function formatDayHeader(
@@ -161,6 +174,11 @@ function ScheduleWorkspace() {
   const [publishing, setPublishing] = useState(false)
   const [copyingPrevWeek, setCopyingPrevWeek] = useState(false)
 
+  // Quick batch scheduling sheet state
+  const [quickSheetOpen, setQuickSheetOpen] = useState(false)
+  const [quickPreselectedEmployeeId, setQuickPreselectedEmployeeId] =
+    useState<string | null>(null)
+
   // Sheet state for create / edit / view
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editingShift, setEditingShift] = useState<ShiftResponse | null>(null)
@@ -171,6 +189,7 @@ function ScheduleWorkspace() {
   const [startTime, setStartTime] = useState('09:00')
   const [endDate, setEndDate] = useState('')
   const [endTime, setEndTime] = useState('17:00')
+  const [applyDays, setApplyDays] = useState<string[]>([])
   const [plannedBreakMinutes, setPlannedBreakMinutes] = useState('30')
   const [shiftStatus, setShiftStatus] = useState<ShiftStatus>('draft')
   const [notes, setNotes] = useState('')
@@ -306,6 +325,12 @@ function ScheduleWorkspace() {
     )
   }, [schedule])
 
+  const openQuickSchedule = (employeeId: string | null) => {
+    if (!canEdit) return
+    setQuickPreselectedEmployeeId(employeeId)
+    setQuickSheetOpen(true)
+  }
+
   const openCreateSheet = (row: EmployeeScheduleRowResponse, dayIso: string) => {
     if (!canEdit) return
     const emp = employeesById.get(row.employee_id)
@@ -316,6 +341,7 @@ function ScheduleWorkspace() {
     setStartTime('09:00')
     setEndDate(dayIso)
     setEndTime('17:00')
+    setApplyDays([dayIso])
     setPlannedBreakMinutes('30')
     setShiftStatus('draft')
     setNotes('')
@@ -338,6 +364,7 @@ function ScheduleWorkspace() {
     setStartTime(startLocal.time)
     setEndDate(endLocal.date)
     setEndTime(endLocal.time)
+    setApplyDays([startLocal.date])
     setPlannedBreakMinutes(String(shift.planned_break_minutes))
     setShiftStatus(shift.status)
     setNotes(shift.notes)
@@ -495,6 +522,39 @@ function ScheduleWorkspace() {
         if (res.error || !res.data) {
           setDrawerError(extractApiError(res.error, t('common.error')))
           return
+        }
+      } else if (applyDays.length > 1) {
+        const dayOffset = Math.max(0, daysBetweenIso(startDate, endDate))
+        const sortedDays = [...applyDays].sort()
+        const items: CreateShiftRequest[] = sortedDays.map((dayIso) => ({
+          employee_id: targetEmployee.employee_id,
+          start_at_utc: localDateAndTimeInZoneToUtcIso(
+            dayIso,
+            startTime,
+            effectiveTimezone,
+          ),
+          end_at_utc: localDateAndTimeInZoneToUtcIso(
+            addDaysIso(dayIso, dayOffset),
+            endTime,
+            effectiveTimezone,
+          ),
+          planned_break_minutes: breakMins,
+          status: shiftStatus === 'cancelled' ? 'draft' : shiftStatus,
+          notes: notes.trim(),
+          store_id: targetStoreId || null,
+        }))
+        const res = await apiClient.POST('/api/v1/shifts/batch', {
+          body: { items },
+        })
+        if (res.error || !res.data) {
+          setDrawerError(extractApiError(res.error, t('common.error')))
+          return
+        }
+        const summary = formatBatchResultToast(res.data, t)
+        if (summary.tone === 'success') {
+          toast.success(summary.message)
+        } else {
+          toast.info(summary.message)
         }
       } else {
         const res = await apiClient.POST('/api/v1/shifts', {
@@ -671,6 +731,16 @@ function ScheduleWorkspace() {
               type="button"
               variant="outline"
               size="sm"
+              disabled={loading || !schedule || filteredRows.length === 0}
+              onClick={() => openQuickSchedule(null)}
+            >
+              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+              {t('schedule.quickSchedule')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               disabled={copyingPrevWeek || loading || !schedule}
               onClick={() => void handleCopyPreviousWeek()}
             >
@@ -796,6 +866,16 @@ function ScheduleWorkspace() {
                             : t('schedule.fullTimeTag')}
                         </Badge>
                       </div>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => openQuickSchedule(row.employee_id)}
+                          className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-slate-50/70 px-2 py-0.5 text-[11px] font-medium text-slate-600 transition-colors hover:border-[#2563EB]/40 hover:bg-blue-50/70 hover:text-[#2563EB] focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
+                        >
+                          <CalendarPlus className="h-3 w-3" aria-hidden="true" />
+                          <span>{t('schedule.quickScheduleRowAction')}</span>
+                        </button>
+                      )}
                     </td>
 
                     {weekDays.map((dayIso) => {
@@ -986,7 +1066,17 @@ function ScheduleWorkspace() {
                   type="date"
                   value={startDate}
                   disabled={!canEdit}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(e) => {
+                    const nextDate = e.target.value
+                    const prevOffset = Math.max(0, daysBetweenIso(startDate, endDate))
+                    setStartDate(nextDate)
+                    if (!editingShift && nextDate) {
+                      setEndDate(addDaysIso(nextDate, prevOffset))
+                      setApplyDays((prev) =>
+                        prev.length <= 1 ? [nextDate] : prev,
+                      )
+                    }
+                  }}
                   required
                 />
               </div>
@@ -1033,6 +1123,78 @@ function ScheduleWorkspace() {
                 />
               </div>
             </div>
+
+            {!editingShift && canEdit && (
+              <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <Label className="text-xs font-medium text-slate-800">
+                    {t('schedule.drawer.applyDaysLabel')}
+                  </Label>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setApplyDays(weekDays.slice(0, 5))}
+                      className="rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-blue-50 hover:text-[#2563EB]"
+                    >
+                      {t('schedule.drawer.applyWeekdays')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setApplyDays(startDate ? [startDate] : [weekDays[0]])
+                      }
+                      className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-700"
+                    >
+                      {t('schedule.drawer.applyCurrentOnly')}
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {weekDays.map((dayIso) => {
+                    const checked = applyDays.includes(dayIso)
+                    const { weekday, dateLabel } = formatDayHeader(dayIso, locale)
+                    return (
+                      <button
+                        key={dayIso}
+                        type="button"
+                        aria-pressed={checked}
+                        onClick={() => {
+                          setApplyDays((prev) => {
+                            if (prev.includes(dayIso)) {
+                              return prev.length > 1
+                                ? prev.filter((d) => d !== dayIso)
+                                : prev
+                            }
+                            return [...prev, dayIso].sort()
+                          })
+                        }}
+                        className={cn(
+                          'flex flex-col items-center rounded-lg border px-0.5 py-1.5 text-center transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
+                          checked
+                            ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300',
+                        )}
+                      >
+                        <span className="text-[10px] font-medium leading-tight">
+                          {weekday}
+                        </span>
+                        <span
+                          className={cn(
+                            'mt-0.5 text-[9px] tabular-nums',
+                            checked ? 'text-blue-100' : 'text-slate-500',
+                          )}
+                        >
+                          {dateLabel}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-500">
+                  {t('schedule.drawer.applyDaysHint')}
+                </p>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
@@ -1116,7 +1278,11 @@ function ScheduleWorkspace() {
                   <Button type="submit" disabled={saving || cancelling}>
                     {saving
                       ? t('schedule.drawer.saving')
-                      : t('schedule.drawer.save')}
+                      : !editingShift && applyDays.length > 1
+                        ? t('schedule.drawer.saveBatch', {
+                            count: applyDays.length,
+                          })
+                        : t('schedule.drawer.save')}
                   </Button>
                 </>
               ) : (
@@ -1132,6 +1298,19 @@ function ScheduleWorkspace() {
           </form>
         </SheetContent>
       </Sheet>
+
+      <QuickScheduleSheet
+        open={quickSheetOpen}
+        onOpenChange={setQuickSheetOpen}
+        rows={filteredRows}
+        employeesById={employeesById}
+        stores={stores}
+        defaultStoreId={selectedStoreId}
+        storeTimezone={storeTimezone}
+        weekDays={weekDays}
+        preselectedEmployeeId={quickPreselectedEmployeeId}
+        onCreated={loadSchedule}
+      />
     </div>
   )
 }

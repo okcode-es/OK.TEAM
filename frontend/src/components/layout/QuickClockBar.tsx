@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, LogOut, UserRound } from 'lucide-react'
+import { ChevronDown, LogOut, Search, UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -9,14 +9,21 @@ import { cn } from '@/lib/utils'
 
 interface QuickClockBarProps {
   onOpenProfile?: () => void
+  onOpenCommandPalette?: () => void
 }
 
-export function QuickClockBar({ onOpenProfile }: QuickClockBarProps) {
+export function QuickClockBar({
+  onOpenProfile,
+  onOpenCommandPalette,
+}: QuickClockBarProps) {
   const { t, i18n } = useTranslation()
   const { activeTenant, signOut } = useAuth()
   const { employee, clockState } = useClockState()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const isMac =
+    typeof navigator !== 'undefined' &&
+    /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)
 
   const activeLocale = (i18n.language as SupportedLocale) || 'zh-CN'
   const displayName =
@@ -46,7 +53,34 @@ export function QuickClockBar({ onOpenProfile }: QuickClockBarProps) {
   }, [menuOpen])
 
   return (
-    <div className="relative flex shrink-0 items-center gap-3">
+    <div className="relative flex shrink-0 items-center gap-2 sm:gap-3">
+      {/* Global Quick Search Trigger (Ctrl/Cmd+K) */}
+      {onOpenCommandPalette && (
+        <>
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            aria-label={t('commandPalette.title')}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-200 transition-colors hover:bg-slate-900 hover:text-white focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none lg:hidden"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            aria-label={t('commandPalette.title')}
+            className="hidden h-8 items-center gap-2 rounded-lg border border-slate-200/85 bg-slate-50/90 px-2.5 text-xs text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-100/80 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none lg:inline-flex"
+          >
+            <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            <span className="xl:hidden">{t('commandPalette.triggerShort')}</span>
+            <span className="hidden xl:inline">{t('commandPalette.triggerLabel')}</span>
+            <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500">
+              {isMac ? '⌘K' : 'Ctrl K'}
+            </kbd>
+          </button>
+        </>
+      )}
+
       {/* Low-Key Segmented Language Switcher */}
       <div
         className="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-slate-900 p-0.5 lg:border lg:border-slate-200/80 lg:bg-slate-100/90"

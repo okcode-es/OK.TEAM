@@ -45,7 +45,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label={t('mobile.nav.ariaLabel')}
-      className="fixed right-0 bottom-0 left-0 z-30 grid h-16 grid-cols-3 border-t border-slate-200 bg-white lg:hidden"
+      className="fixed right-0 bottom-0 left-0 z-30 grid min-h-16 grid-cols-3 border-t border-slate-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon

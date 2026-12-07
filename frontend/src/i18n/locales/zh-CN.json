@@ -671,7 +671,65 @@
       "cancelShift": "取消该班次",
       "cancelling": "正在取消…",
       "close": "关闭",
-      "targetStore": "排班门店（支援门店）"
+      "targetStore": "排班门店（支援门店）",
+      "applyDaysLabel": "同时应用到本周其他日期",
+      "applyDaysHint": "默认仅创建当前所选日期；勾选多天将自动跳过冲突与请假日期。",
+      "applyWeekdays": "周一至周五",
+      "applyCurrentOnly": "仅当天",
+      "saveBatch": "创建 {{count}} 条班次"
+    },
+    "quickSchedule": "一键排班",
+    "quickScheduleRowAction": "排本周",
+    "batch": {
+      "title": "一键批量排班",
+      "description": "为选定员工一次性生成本周排班（{{timezone}}），已有班次、已批请假或触发法条上限的日期将自动跳过。",
+      "employeesLabel": "选择员工",
+      "employeesSelected": "已选 {{selected}} / {{total}} 位",
+      "selectAll": "全选",
+      "clearSelection": "清空",
+      "searchEmployees": "搜索姓名或工号…",
+      "noMatchingEmployees": "没有匹配的员工",
+      "daysLabel": "选择本周日期",
+      "presetWeekdays": "周一至周五",
+      "presetMonSat": "周一至周六",
+      "presetFullWeek": "整周 7 天",
+      "clearDays": "清空",
+      "timePresetsLabel": "常用班次预设",
+      "presetMorning": "早班 09:00–17:00",
+      "presetAfternoon": "晚班 14:00–22:00",
+      "presetFullDay": "标准 10:00–18:30",
+      "startTime": "上班时间",
+      "endTime": "下班时间",
+      "overnightBadge": "跨夜 +1 天",
+      "plannedBreak": "计划休息（分钟）",
+      "targetStore": "排班门店",
+      "storeAuto": "沿用员工所属门店",
+      "status": "生成状态",
+      "notes": "班次备注",
+      "notesPlaceholder": "例如：常规早班、收银、备货…",
+      "previewTitle": "本次排班预览",
+      "previewShiftsCount": "将生成 {{total}} 条班次（{{employees}} 位员工 × {{days}} 天）",
+      "previewHours": "单班净工时 {{perShift}}h · 每人本周新增 {{perEmployee}}h",
+      "previewSkipNote": "重复时段、已批准请假及兼职/未成年人法条超限项将自动跳过，不中断其余排班。",
+      "invalidTime": "下班时间与计划休息设置无效，请确保班次时长大于休息分钟数。",
+      "limitExceeded": "单次最多生成 {{max}} 条班次（当前 {{count}} 条），请分批选择员工或日期。",
+      "breakWarning": "提示：连续净工时超过 6 小时时，西班牙《工人法》Art. 34.4 ET 要求至少安排 15 分钟工间休息。",
+      "submit": "生成 {{count}} 条班次",
+      "submitting": "正在生成班次…",
+      "cancel": "取消",
+      "successSummary": "已一键生成 {{created}} 条班次。",
+      "partialSummary": "已生成 {{created}} 条班次，自动跳过 {{skipped}} 条（{{reasons}}）。",
+      "allSkippedSummary": "未能生成新班次，全部 {{skipped}} 条已自动跳过（{{reasons}}）。",
+      "skipReasons": {
+        "overlap": "已有冲突班次 {{count}}",
+        "leave_conflict": "请假冲突 {{count}}",
+        "part_time_cap": "兼职超合同工时 {{count}}",
+        "minor_daily_limit": "未成年人单日超限 {{count}}",
+        "unschedulable": "员工不可排班 {{count}}",
+        "forbidden": "无权限范围 {{count}}",
+        "not_found": "对象不存在 {{count}}",
+        "validation_error": "参数校验未通过 {{count}}"
+      }
     },
     "filterDepartment": "按部门筛选",
     "allDepartments": "全部部门",
@@ -1030,7 +1088,13 @@
     "selectEmployee": "选择员工",
     "searchEmployeePlaceholder": "搜索姓名、常用名或工号...",
     "noMatchingEmployees": "未找到匹配员工",
-    "clearSelection": "清除选择"
+    "clearSelection": "清除选择",
+    "unsavedChanges": {
+      "title": "放弃未保存的更改？",
+      "description": "当前页面还有尚未保存的修改，离开后这些更改将会丢失。",
+      "stay": "继续编辑",
+      "discard": "放弃并离开"
+    }
   },
   "clock": {
     "workModeLabel": "工作模式",
@@ -1406,5 +1470,30 @@
       "exportedPng": "已导出高清 PNG 组织架构图",
       "exportedSvg": "已导出矢量 SVG 组织架构图"
     }
+  },
+  "commandPalette": {
+    "title": "全局快捷搜索",
+    "triggerLabel": "搜索页面或员工…",
+    "triggerShort": "搜索",
+    "placeholder": "输入页面名称、功能关键词或员工姓名…",
+    "noResults": "未找到匹配的页面或员工",
+    "loadingEmployees": "正在加载员工目录…",
+    "groups": {
+      "pages": "页面导航",
+      "employees": "员工档案",
+      "actions": "快捷操作"
+    },
+    "actions": {
+      "switchToEs": "切换界面语言为西班牙语 (Español)",
+      "switchToZh": "切换界面语言为简体中文",
+      "openMyProfile": "打开我的个人档案"
+    },
+    "hints": {
+      "navigate": "上下选择",
+      "select": "回车进入",
+      "close": "关闭"
+    },
+    "breadcrumbAria": "当前页面路径",
+    "employeeDetailFallback": "员工档案"
   }
 }

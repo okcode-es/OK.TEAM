@@ -34,6 +34,7 @@ from app.domain.organization import ConflictError, ValidationDomainError
 
 STATUTORY_WEEKLY_REST_SECONDS = 36 * 3600  # Art. 37.1 ET: 1.5 days = 36 hours continuous rest
 MAX_SHIFT_DURATION_SECONDS = 24 * 3600
+MAX_BATCH_SHIFT_ITEMS = 200
 
 _UNSCHEDULABLE_STATUSES: frozenset[EmploymentStatus] = frozenset(
     {
@@ -50,6 +51,17 @@ class ShiftStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class BatchShiftSkipReason(StrEnum):
+    OVERLAP = "overlap"
+    LEAVE_CONFLICT = "leave_conflict"
+    PART_TIME_CAP = "part_time_cap"
+    MINOR_DAILY_LIMIT = "minor_daily_limit"
+    UNSCHEDULABLE = "unschedulable"
+    FORBIDDEN = "forbidden"
+    NOT_FOUND = "not_found"
+    VALIDATION_ERROR = "validation_error"
+
+
 class ScheduleAlertCode(StrEnum):
     DAILY_MAX_EXCEEDED = "DAILY_MAX_EXCEEDED"
     INTER_SHIFT_REST_VIOLATION = "INTER_SHIFT_REST_VIOLATION"
@@ -57,6 +69,14 @@ class ScheduleAlertCode(StrEnum):
     WEEKLY_HOURS_EXCEEDED = "WEEKLY_HOURS_EXCEEDED"
     PART_TIME_OVERTIME_PROHIBITED = "PART_TIME_OVERTIME_PROHIBITED"
     WEEKLY_REST_VIOLATION = "WEEKLY_REST_VIOLATION"
+
+
+class ScheduleHardBlockError(ValidationDomainError):
+    """Typed validation error for statutory hard blocks during shift scheduling."""
+
+    def __init__(self, code: ScheduleAlertCode, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True, slots=True)
@@ -425,10 +445,10 @@ def enforce_hard_schedule_blocks(
 
     for alert in alerts:
         if alert.code == ScheduleAlertCode.PART_TIME_OVERTIME_PROHIBITED:
-            raise ValidationDomainError(alert.message)
+            raise ScheduleHardBlockError(alert.code, alert.message)
         if alert.code == ScheduleAlertCode.DAILY_MAX_EXCEEDED and is_minor_on_date(
             employee.birth_date, alert.local_date
         ):
-            raise ValidationDomainError(alert.message)
+            raise ScheduleHardBlockError(alert.code, alert.message)
 
     return alerts

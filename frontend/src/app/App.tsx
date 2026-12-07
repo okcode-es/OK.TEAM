@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { AppShell, type NavSection } from '@/components/layout/AppShell'
+import { CommandPalette } from '@/components/layout/CommandPalette'
 import { MobileAppsHub } from '@/components/layout/MobileAppsHub'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Toaster } from '@/components/ui/Toaster'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { AuthProvider, useAuth } from '@/features/auth/AuthContext'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -28,6 +30,12 @@ import { PayrollPage } from '@/features/payroll/PayrollPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { StoresPage } from '@/features/stores/StoresPage'
+import {
+  buildWorkspacePath,
+  parseWorkspaceLocation,
+} from '@/lib/router'
+import { UnsavedChangesProvider } from '@/lib/UnsavedChangesContext'
+import { useConfirmUnsavedNavigation } from '@/lib/unsavedChanges'
 
 function ProfileRouteView({
   onNavigate,
@@ -101,12 +109,24 @@ const EMPLOYEE_FORBIDDEN_SECTIONS: ReadonlySet<NavSection> = new Set([
 function WorkspaceRouter() {
   const { t, i18n } = useTranslation()
   const { isLoading, isAuthenticated, profile, activeTenant } = useAuth()
-  const [section, setSection] = useState<NavSection>('dashboard')
-  const [viewedEmployeeId, setViewedEmployeeId] = useState<string | null>(null)
+  const confirmUnsavedNavigation = useConfirmUnsavedNavigation()
+  const initialRoute = useMemo(
+    () => parseWorkspaceLocation(window.location.pathname),
+    [],
+  )
+  const [section, setSection] = useState<NavSection>(initialRoute.section)
+  const [viewedEmployeeId, setViewedEmployeeId] = useState<string | null>(
+    initialRoute.employeeId,
+  )
+  const [viewedEmployeeName, setViewedEmployeeName] = useState<string | null>(
+    null,
+  )
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [navIntent, setNavIntent] = useState<AttendanceNavigationIntent | null>(
     null,
   )
   const [kioskLockVersion, setKioskLockVersion] = useState(0)
+  const prevTenantIdRef = useRef<string | null>(null)
 
   const canOperateKiosk = canRoleOperateKiosk(activeTenant?.role)
   const lockedKioskRecord = useMemo(() => {
@@ -120,6 +140,26 @@ function WorkspaceRouter() {
   const isKioskLocked = lockedKioskRecord !== null
   const effectiveSection: NavSection = isKioskLocked ? 'kiosk' : section
 
+  const syncHistory = useCallback(
+    (
+      nextSection: NavSection,
+      nextEmployeeId: string | null,
+      mode: 'push' | 'replace' = 'push',
+    ) => {
+      const targetPath = buildWorkspacePath({
+        section: nextSection,
+        employeeId: nextEmployeeId,
+      })
+      if (window.location.pathname === targetPath) return
+      if (mode === 'replace') {
+        window.history.replaceState(null, '', targetPath)
+      } else {
+        window.history.pushState(null, '', targetPath)
+      }
+    },
+    [],
+  )
+
   const handleNavigate = (
     next: NavSection,
     intent?: AttendanceNavigationIntent,
@@ -127,9 +167,36 @@ function WorkspaceRouter() {
     if (isKioskLocked && next !== 'kiosk') {
       return
     }
-    setViewedEmployeeId(null)
-    setNavIntent(intent ?? null)
-    setSection(next)
+    confirmUnsavedNavigation(() => {
+      setViewedEmployeeId(null)
+      setViewedEmployeeName(null)
+      setNavIntent(intent ?? null)
+      setSection(next)
+      syncHistory(next, null, 'push')
+    })
+  }
+
+  const handleOpenEmployeeProfile = (
+    empId: string,
+    targetSection: NavSection = 'employees',
+    empName?: string,
+  ) => {
+    if (isKioskLocked) return
+    confirmUnsavedNavigation(() => {
+      setSection(targetSection)
+      setViewedEmployeeId(empId)
+      setViewedEmployeeName(empName ?? null)
+      syncHistory(targetSection, empId, 'push')
+    })
+  }
+
+  const handleCloseEmployeeProfile = (fallbackSection: NavSection) => {
+    confirmUnsavedNavigation(() => {
+      setViewedEmployeeId(null)
+      setViewedEmployeeName(null)
+      setSection(fallbackSection)
+      syncHistory(fallbackSection, null, 'push')
+    })
   }
 
   const handleKioskLockStateChange = () => {
@@ -140,7 +207,24 @@ function WorkspaceRouter() {
     setKioskLockVersion((v) => v + 1)
     setViewedEmployeeId(null)
     setSection('dashboard')
+    syncHistory('dashboard', null, 'replace')
   }
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (isKioskLocked) {
+        syncHistory('kiosk', null, 'replace')
+        return
+      }
+      const parsed = parseWorkspaceLocation(window.location.pathname)
+      setSection(parsed.section)
+      setViewedEmployeeId(parsed.employeeId)
+      setViewedEmployeeName(null)
+      setNavIntent(null)
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [isKioskLocked, syncHistory])
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
@@ -157,31 +241,106 @@ function WorkspaceRouter() {
   }, [i18n.language])
 
   useEffect(() => {
-    setViewedEmployeeId(null)
-    setNavIntent(null)
-  }, [activeTenant?.tenant_id])
+    const brand = t('brand')
+    if (isLoading) {
+      document.title = brand
+      return
+    }
+    if (!isAuthenticated) {
+      document.title = `${t('auth.signIn')} · ${brand}`
+      return
+    }
+    if (!activeTenant) {
+      document.title = `${t('onboarding.title')} · ${brand}`
+      return
+    }
+    if (viewedEmployeeId) {
+      document.title = `${viewedEmployeeName || t('nav.employees')} · ${brand}`
+      return
+    }
+    const sectionTitleKey: Record<NavSection, string> = {
+      dashboard: 'nav.dashboard',
+      employees: 'nav.employees',
+      attendance: 'nav.attendance',
+      kiosk: 'nav.kiosk',
+      schedule: 'nav.schedule',
+      leaves: 'nav.leaves',
+      documents: 'nav.documents',
+      announcements: 'nav.announcements',
+      payroll: 'nav.payroll',
+      reports: 'nav.reports',
+      stores: 'nav.stores',
+      members: 'nav.members',
+      organization: 'nav.organization',
+      apps: 'mobile.appsTitle',
+      profile: 'nav.myProfile',
+    }
+    const titleLabel = t(sectionTitleKey[effectiveSection], {
+      defaultValue: brand,
+    })
+    document.title =
+      titleLabel && titleLabel !== brand ? `${titleLabel} · ${brand}` : brand
+  }, [
+    activeTenant,
+    effectiveSection,
+    i18n.language,
+    isAuthenticated,
+    isLoading,
+    t,
+    viewedEmployeeId,
+    viewedEmployeeName,
+  ])
 
   useEffect(() => {
+    const nextTenantId = activeTenant?.tenant_id ?? null
+    if (
+      prevTenantIdRef.current !== null &&
+      nextTenantId !== null &&
+      prevTenantIdRef.current !== nextTenantId
+    ) {
+      setViewedEmployeeId(null)
+      setNavIntent(null)
+      syncHistory(section, null, 'replace')
+    }
+    prevTenantIdRef.current = nextTenantId
+  }, [activeTenant?.tenant_id, section, syncHistory])
+
+  useEffect(() => {
+    if (!isAuthenticated || !activeTenant) return
     if (isKioskLocked) {
       if (section !== 'kiosk') {
         setSection('kiosk')
       }
+      syncHistory('kiosk', null, 'replace')
       return
     }
     if (
-      activeTenant?.role === 'employee' &&
+      activeTenant.role === 'employee' &&
       EMPLOYEE_FORBIDDEN_SECTIONS.has(section)
     ) {
       setSection('dashboard')
+      setViewedEmployeeId(null)
+      syncHistory('dashboard', null, 'replace')
     } else if (section === 'kiosk' && !canOperateKiosk) {
       setSection('dashboard')
+      setViewedEmployeeId(null)
+      syncHistory('dashboard', null, 'replace')
     } else if (
       section === 'organization' &&
-      activeTenant?.role !== 'owner'
+      activeTenant.role !== 'owner'
     ) {
       setSection('dashboard')
+      setViewedEmployeeId(null)
+      syncHistory('dashboard', null, 'replace')
     }
-  }, [activeTenant?.role, canOperateKiosk, isKioskLocked, section])
+  }, [
+    activeTenant,
+    canOperateKiosk,
+    isAuthenticated,
+    isKioskLocked,
+    section,
+    syncHistory,
+  ])
 
   if (isLoading) {
     return (
@@ -214,75 +373,120 @@ function WorkspaceRouter() {
     )
   }
 
+  const breadcrumbDetailLabel = viewedEmployeeId
+    ? viewedEmployeeName || t('commandPalette.employeeDetailFallback')
+    : null
+
   return (
-    <AppShell activeSection={effectiveSection} onNavigate={handleNavigate}>
-      {effectiveSection === 'dashboard' &&
-        (viewedEmployeeId ? (
-          <EmployeeProfilePage
-            employeeId={viewedEmployeeId}
-            onBack={() => setViewedEmployeeId(null)}
-            backLabel={t('nav.dashboard')}
+    <>
+      <AppShell
+        activeSection={effectiveSection}
+        onNavigate={handleNavigate}
+        breadcrumbDetailLabel={breadcrumbDetailLabel}
+        onClearBreadcrumbDetail={
+          viewedEmployeeId
+            ? () => handleCloseEmployeeProfile(effectiveSection)
+            : undefined
+        }
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+      >
+        {effectiveSection === 'dashboard' &&
+          (viewedEmployeeId ? (
+            <EmployeeProfilePage
+              employeeId={viewedEmployeeId}
+              onEmployeeLoaded={setViewedEmployeeName}
+              onBack={() => handleCloseEmployeeProfile('dashboard')}
+              backLabel={t('nav.dashboard')}
+            />
+          ) : (
+            <DashboardPage
+              onNavigate={handleNavigate}
+              onOpenEmployeeProfile={(empId) =>
+                handleOpenEmployeeProfile(empId, 'dashboard')
+              }
+            />
+          ))}
+        {effectiveSection === 'employees' && (
+          <EmployeesPage
+            selectedEmployeeId={viewedEmployeeId}
+            onSelectedEmployeeNameChange={setViewedEmployeeName}
+            onSelectEmployeeId={(empId) => {
+              if (empId) {
+                handleOpenEmployeeProfile(empId, 'employees')
+              } else {
+                handleCloseEmployeeProfile('employees')
+              }
+            }}
           />
-        ) : (
-          <DashboardPage
-            onNavigate={handleNavigate}
-            onOpenEmployeeProfile={(empId) => setViewedEmployeeId(empId)}
+        )}
+        {effectiveSection === 'attendance' && (
+          <LeavesPage
+            key="time-attendance"
+            initialTab="attendance"
+            initialIntent={navIntent}
+            onConsumeIntent={() => setNavIntent(null)}
           />
-        ))}
-      {effectiveSection === 'employees' && <EmployeesPage />}
-      {effectiveSection === 'attendance' && (
-        <LeavesPage
-          key="time-attendance"
-          initialTab="attendance"
-          initialIntent={navIntent}
-          onConsumeIntent={() => setNavIntent(null)}
-        />
-      )}
-      {effectiveSection === 'schedule' && <SchedulePage />}
-      {effectiveSection === 'leaves' && (
-        <LeavesPage
-          key="time-leaves"
-          initialTab="team"
-          initialIntent={navIntent}
-          onConsumeIntent={() => setNavIntent(null)}
-        />
-      )}
-      {effectiveSection === 'documents' && <DocumentsPage />}
-      {effectiveSection === 'announcements' && <AnnouncementsPage />}
-      {effectiveSection === 'payroll' && activeTenant.role !== 'employee' && (
-        <PayrollPage onNavigate={handleNavigate} />
-      )}
-      {effectiveSection === 'reports' && activeTenant.role !== 'employee' && (
-        <ReportsPage />
-      )}
-      {effectiveSection === 'stores' && activeTenant.role !== 'employee' && (
-        <StoresPage />
-      )}
-      {effectiveSection === 'members' && activeTenant.role !== 'employee' && (
-        <MembersPage />
-      )}
-      {effectiveSection === 'organization' && activeTenant.role === 'owner' && (
-        <OrganizationSettingsPage />
-      )}
-      {effectiveSection === 'apps' && (
-        <MobileAppsHub onNavigate={handleNavigate} />
-      )}
-      {effectiveSection === 'profile' && (
-        <ProfileRouteView onNavigate={handleNavigate} />
-      )}
-    </AppShell>
+        )}
+        {effectiveSection === 'schedule' && <SchedulePage />}
+        {effectiveSection === 'leaves' && (
+          <LeavesPage
+            key="time-leaves"
+            initialTab="team"
+            initialIntent={navIntent}
+            onConsumeIntent={() => setNavIntent(null)}
+          />
+        )}
+        {effectiveSection === 'documents' && <DocumentsPage />}
+        {effectiveSection === 'announcements' && <AnnouncementsPage />}
+        {effectiveSection === 'payroll' && activeTenant.role !== 'employee' && (
+          <PayrollPage onNavigate={handleNavigate} />
+        )}
+        {effectiveSection === 'reports' && activeTenant.role !== 'employee' && (
+          <ReportsPage />
+        )}
+        {effectiveSection === 'stores' && activeTenant.role !== 'employee' && (
+          <StoresPage />
+        )}
+        {effectiveSection === 'members' && activeTenant.role !== 'employee' && (
+          <MembersPage />
+        )}
+        {effectiveSection === 'organization' && activeTenant.role === 'owner' && (
+          <OrganizationSettingsPage />
+        )}
+        {effectiveSection === 'apps' && (
+          <MobileAppsHub onNavigate={handleNavigate} />
+        )}
+        {effectiveSection === 'profile' && (
+          <ProfileRouteView onNavigate={handleNavigate} />
+        )}
+      </AppShell>
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        onNavigate={handleNavigate}
+        onOpenEmployeeProfile={(empId, empName) =>
+          handleOpenEmployeeProfile(empId, 'employees', empName)
+        }
+        disabled={isKioskLocked}
+      />
+    </>
   )
 }
 
 export function App() {
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <ClockStateProvider>
-          <WorkspaceRouter />
-          <Toaster />
-        </ClockStateProvider>
-      </AuthProvider>
+      <TooltipProvider>
+        <AuthProvider>
+          <ClockStateProvider>
+            <UnsavedChangesProvider>
+              <WorkspaceRouter />
+              <Toaster />
+            </UnsavedChangesProvider>
+          </ClockStateProvider>
+        </AuthProvider>
+      </TooltipProvider>
     </ErrorBoundary>
   )
 }

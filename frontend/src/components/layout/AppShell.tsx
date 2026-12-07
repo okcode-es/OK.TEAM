@@ -47,6 +47,12 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  TruncatedText,
+} from '@/components/ui/tooltip'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useClockState } from '@/features/clock/ClockStateContext'
 import { cn } from '@/lib/utils'
@@ -81,12 +87,18 @@ function formatClockHhMmSs(totalSeconds: number): string {
 interface AppShellProps {
   activeSection: NavSection
   onNavigate: (section: NavSection) => void
+  breadcrumbDetailLabel?: string | null
+  onClearBreadcrumbDetail?: () => void
+  onOpenCommandPalette?: () => void
   children: ReactNode
 }
 
 export function AppShell({
   activeSection,
   onNavigate,
+  breadcrumbDetailLabel,
+  onClearBreadcrumbDetail,
+  onOpenCommandPalette,
   children,
 }: AppShellProps) {
   const { t, i18n } = useTranslation()
@@ -255,6 +267,25 @@ export function AppShell({
     activeTenant?.display_name ||
     ''
 
+  const sectionLabels: Record<NavSection, string> = {
+    dashboard: t('nav.dashboard'),
+    employees: t('nav.employees'),
+    attendance: t('nav.attendance'),
+    kiosk: t('nav.kiosk'),
+    schedule: t('nav.schedule'),
+    leaves: t('nav.leaves'),
+    documents: t('nav.documents'),
+    announcements: t('nav.announcements'),
+    payroll: t('nav.payroll'),
+    reports: t('nav.reports'),
+    stores: t('nav.stores'),
+    members: t('nav.members'),
+    organization: t('nav.organization'),
+    apps: t('mobile.appsTitle'),
+    profile: t('nav.myProfile'),
+  }
+  const currentSectionLabel = sectionLabels[activeSection]
+
   const renderDesktopNavList = () => (
     <nav className="flex flex-col gap-0.5" aria-label="Main navigation">
       {navGroups.map((group, groupIdx) => (
@@ -268,11 +299,11 @@ export function AppShell({
             {group.items.map((item) => {
               const Icon = item.icon
               const isActive = activeSection === item.id
-              return (
+              const btn = (
                 <button
                   key={item.id}
                   type="button"
-                  title={collapsed ? item.label : undefined}
+                  aria-label={collapsed ? item.label : undefined}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => onNavigate(item.id)}
                   className={cn(
@@ -287,6 +318,17 @@ export function AppShell({
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </button>
               )
+              if (collapsed) {
+                return (
+                  <Tooltip key={item.id}>
+                    <TooltipTrigger asChild>{btn}</TooltipTrigger>
+                    <TooltipContent side="right" aria-hidden="true">
+                      {item.label}
+                    </TooltipContent>
+                  </Tooltip>
+                )
+              }
+              return btn
             })}
           </div>
         </div>
@@ -407,7 +449,7 @@ export function AppShell({
                   value={activeTenant.tenant_id}
                   onValueChange={selectTenant}
                 >
-                  <SelectTrigger className="h-8 w-full border-slate-800 bg-slate-900/90 text-left text-xs text-slate-200">
+                  <SelectTrigger className="h-8 w-full border-slate-800 bg-slate-900/90 text-left text-xs text-slate-200 hover:border-slate-700 hover:bg-slate-800/90">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -746,7 +788,7 @@ export function AppShell({
                       value={activeTenant.tenant_id}
                       onValueChange={selectTenant}
                     >
-                      <SelectTrigger className="w-full border-slate-800 bg-slate-900 text-slate-100">
+                      <SelectTrigger className="w-full border-slate-800 bg-slate-900 text-slate-100 hover:border-slate-700 hover:bg-slate-800">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -790,17 +832,94 @@ export function AppShell({
               </SheetContent>
             </Sheet>
 
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-white lg:text-slate-900">
+            {/* Mobile Compact Header Title */}
+            <div className="min-w-0 lg:hidden">
+              <p className="truncate text-sm font-semibold text-white">
+                {breadcrumbDetailLabel || currentSectionLabel}
+              </p>
+              <p className="truncate text-[11px] text-slate-300">
                 {activeTenant?.tenant_trade_name ?? t('brand')}
               </p>
-              <p className="hidden truncate text-xs text-slate-400 sm:block lg:text-slate-500">
-                {activeTenant?.tenant_legal_name ?? ''}
-              </p>
             </div>
+
+            {/* Desktop Breadcrumb Trail */}
+            <nav
+              aria-label={t('commandPalette.breadcrumbAria')}
+              className="hidden min-w-0 items-center gap-1.5 text-sm lg:flex"
+            >
+              <ol className="flex min-w-0 items-center gap-1.5">
+                <li className="min-w-0">
+                  {activeSection !== 'dashboard' || breadcrumbDetailLabel ? (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('dashboard')}
+                      className="block max-w-52 truncate rounded-md px-1 py-0.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
+                    >
+                      {activeTenant?.tenant_trade_name ?? t('brand')}
+                    </button>
+                  ) : (
+                    <span
+                      aria-current="page"
+                      className="block max-w-60 truncate font-semibold text-slate-900"
+                    >
+                      {activeTenant?.tenant_trade_name ?? t('brand')}
+                    </span>
+                  )}
+                </li>
+
+                {(activeSection !== 'dashboard' || breadcrumbDetailLabel) && (
+                  <li className="flex min-w-0 items-center gap-1.5">
+                    <ChevronRight
+                      className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    {breadcrumbDetailLabel ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onClearBreadcrumbDetail) {
+                            onClearBreadcrumbDetail()
+                          } else {
+                            onNavigate(activeSection)
+                          }
+                        }}
+                        className="block max-w-44 truncate rounded-md px-1 py-0.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
+                      >
+                        {currentSectionLabel}
+                      </button>
+                    ) : (
+                      <span
+                        aria-current="page"
+                        className="block max-w-52 truncate font-semibold text-slate-900"
+                      >
+                        {currentSectionLabel}
+                      </span>
+                    )}
+                  </li>
+                )}
+
+                {breadcrumbDetailLabel && (
+                  <li className="flex min-w-0 items-center gap-1.5">
+                    <ChevronRight
+                      className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <span aria-current="page" className="min-w-0">
+                      <TruncatedText
+                        text={breadcrumbDetailLabel}
+                        className="max-w-56 font-semibold text-slate-900"
+                      />
+                    </span>
+                  </li>
+                )}
+              </ol>
+            </nav>
           </div>
 
-          <QuickClockBar onOpenProfile={() => onNavigate('profile')} />
+          <QuickClockBar
+            onOpenProfile={() => onNavigate('profile')}
+            onOpenCommandPalette={onOpenCommandPalette}
+          />
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 pb-36 lg:px-8 lg:py-6 lg:pb-8">

@@ -65,6 +65,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TruncatedText } from '@/components/ui/tooltip'
 import {
   Table,
   TableBody,
@@ -136,7 +137,17 @@ const DEFAULT_CREATE_FORM: CreateEmployeeForm = {
   naf: '',
 }
 
-export function EmployeesPage() {
+interface EmployeesPageProps {
+  selectedEmployeeId?: string | null
+  onSelectEmployeeId?: (employeeId: string | null) => void
+  onSelectedEmployeeNameChange?: (name: string | null) => void
+}
+
+export function EmployeesPage({
+  selectedEmployeeId: controlledEmployeeId,
+  onSelectEmployeeId,
+  onSelectedEmployeeNameChange,
+}: EmployeesPageProps = {}) {
   const { t, i18n } = useTranslation()
   const { activeTenant } = useAuth()
   const locale = i18n.language || 'zh-CN'
@@ -178,8 +189,22 @@ export function EmployeesPage() {
     employment_status: true,
   })
 
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(
-    null,
+  const [internalSelectedEmployeeId, setInternalSelectedEmployeeId] = useState<
+    string | null
+  >(null)
+  const isEmployeeSelectionControlled = controlledEmployeeId !== undefined
+  const selectedEmployeeId = isEmployeeSelectionControlled
+    ? controlledEmployeeId
+    : internalSelectedEmployeeId
+  const setSelectedEmployeeId = useCallback(
+    (nextId: string | null) => {
+      if (onSelectEmployeeId) {
+        onSelectEmployeeId(nextId)
+      } else {
+        setInternalSelectedEmployeeId(nextId)
+      }
+    },
+    [onSelectEmployeeId],
   )
 
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -220,10 +245,17 @@ export function EmployeesPage() {
   }, [isEmployeeRole, t])
 
   useEffect(() => {
-    setSelectedEmployeeId(null)
+    if (!isEmployeeSelectionControlled) {
+      setInternalSelectedEmployeeId(null)
+    }
     setPrimaryTab(isEmployeeRole ? 'org' : 'list')
     void loadData()
-  }, [loadData, activeTenant?.tenant_id, isEmployeeRole])
+  }, [
+    loadData,
+    activeTenant?.tenant_id,
+    isEmployeeRole,
+    isEmployeeSelectionControlled,
+  ])
 
   const storeMap = useMemo(
     () => new Map(stores.map((s) => [s.id, s])),
@@ -608,7 +640,9 @@ export function EmployeesPage() {
       <EmployeeProfilePage
         employeeId={selectedEmployeeId}
         stores={stores}
+        onEmployeeLoaded={(fullName) => onSelectedEmployeeNameChange?.(fullName)}
         onBack={() => {
+          onSelectedEmployeeNameChange?.(null)
           setSelectedEmployeeId(null)
           void loadData()
         }}
@@ -1264,13 +1298,19 @@ export function EmployeesPage() {
                         fullName={emp.full_name}
                         size="md"
                       />
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold text-slate-900">
-                          {emp.full_name}
-                        </div>
-                        <div className="truncate text-xs text-slate-500">
-                          {emp.job_title || emp.department || emp.employee_code}
-                        </div>
+                      <div className="min-w-0 flex-1">
+                        <TruncatedText
+                          as="div"
+                          interactive
+                          text={emp.full_name}
+                          className="text-sm font-semibold text-slate-900"
+                        />
+                        <TruncatedText
+                          as="div"
+                          interactive
+                          text={emp.job_title || emp.department || emp.employee_code}
+                          className="text-xs text-slate-500"
+                        />
                       </div>
                     </div>
                     <Badge
@@ -1283,10 +1323,12 @@ export function EmployeesPage() {
                       {t(`employees.employmentStatuses.${emp.employment_status}`)}
                     </Badge>
                   </div>
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs text-slate-500 tabular-nums">
-                    <span className="truncate">
-                      {st ? `${st.code} · ${st.name}` : '—'}
-                    </span>
+                  <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-500 tabular-nums">
+                    <TruncatedText
+                      interactive
+                      text={st ? `${st.code} · ${st.name}` : '—'}
+                      className="min-w-0 flex-1"
+                    />
                     <span className="shrink-0 font-medium text-slate-700">
                       {emp.contracted_weekly_hours} h
                     </span>

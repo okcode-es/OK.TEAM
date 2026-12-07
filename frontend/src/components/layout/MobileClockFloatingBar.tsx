@@ -32,13 +32,13 @@ export function MobileClockFloatingBar() {
       : t('clock.status.clockedOut')
 
   return (
-    <div className="fixed right-3 bottom-[4.25rem] left-3 z-30 flex flex-col gap-1.5 lg:hidden">
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0B1120] px-3.5 py-2.5 text-white shadow-sm">
+    <div className="fixed right-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 z-30 flex flex-col gap-1.5 lg:hidden">
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-[#0B1120] px-3.5 py-2.5 text-white shadow-[0_8px_24px_rgba(11,17,32,0.22)]">
         <div className="min-w-0">
           <div className="text-sm font-semibold tracking-tight tabular-nums">
             {formatDurationHhMm(liveWorkedMinutes)}
           </div>
-          <div className="truncate text-[11px] text-slate-300">
+          <div className="truncate text-xs text-slate-300">
             {statusLabel}
           </div>
         </div>

@@ -43,6 +43,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useUnsavedChangesGuard } from '@/lib/unsavedChanges'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineNotice } from '@/components/ui/inline-notice'
 import { Input } from '@/components/ui/input'
@@ -84,6 +85,7 @@ interface EmployeeProfilePageProps {
   stores?: StoreResponse[]
   onBack?: () => void
   backLabel?: string
+  onEmployeeLoaded?: (fullName: string) => void
 }
 
 function computeTenureText(hireDateIso: string, isEs: boolean): string {
@@ -114,6 +116,7 @@ export function EmployeeProfilePage({
   stores: propStores,
   onBack,
   backLabel,
+  onEmployeeLoaded,
 }: EmployeeProfilePageProps) {
   const { t, i18n } = useTranslation()
   const { activeTenant, profile } = useAuth()
@@ -236,6 +239,7 @@ export function EmployeeProfilePage({
         return
       }
       setEmployee(empRes.data)
+      onEmployeeLoaded?.(empRes.data.full_name)
       syncForm(empRes.data)
       if (storeRes && storeRes.data) {
         setStores(storeRes.data.items)
@@ -246,7 +250,7 @@ export function EmployeeProfilePage({
     } finally {
       setLoading(false)
     }
-  }, [employeeId, propStores, role, t])
+  }, [employeeId, onEmployeeLoaded, propStores, role, t])
 
   const loadPayslips = useCallback(async () => {
     setPayslipsLoading(true)
@@ -312,6 +316,64 @@ export function EmployeeProfilePage({
     employee?.employment_status === 'terminated'
 
   const canManage = (role === 'owner' || role === 'hr') && !isFrozen
+  const isProfileDirty = useMemo(() => {
+    if (!employee) return false
+    if (kioskPinInput.trim() !== '') return true
+    if (!isEditing) return false
+    return (
+      primaryStoreId !== employee.primary_store_id ||
+      employeeCode !== employee.employee_code ||
+      fullName !== employee.full_name ||
+      preferredName !== employee.preferred_name ||
+      jobTitle !== (employee.job_title ?? '') ||
+      department !== (employee.department ?? '') ||
+      email !== employee.email ||
+      phone !== employee.phone ||
+      birthDate !== (employee.birth_date ?? '') ||
+      hireDate !== employee.hire_date ||
+      contractType !== employee.contract_type ||
+      scheduleType !== employee.work_schedule_type ||
+      weeklyHours !== String(employee.contracted_weekly_hours) ||
+      vacationDays !== String(employee.annual_vacation_days) ||
+      workPermitExpiryDate !== (employee.work_permit_expiry_date ?? '') ||
+      contractEndDate !== (employee.contract_end_date ?? '') ||
+      empStatus !== employee.employment_status ||
+      managerId !== (employee.manager_id ?? '') ||
+      emergencyContactName !== (employee.emergency_contact_name ?? '') ||
+      emergencyContactPhone !== (employee.emergency_contact_phone ?? '') ||
+      newNieDni.trim() !== '' ||
+      newIban.trim() !== '' ||
+      newNaf.trim() !== ''
+    )
+  }, [
+    birthDate,
+    contractEndDate,
+    contractType,
+    department,
+    email,
+    emergencyContactName,
+    emergencyContactPhone,
+    empStatus,
+    employee,
+    employeeCode,
+    fullName,
+    hireDate,
+    isEditing,
+    jobTitle,
+    kioskPinInput,
+    managerId,
+    newIban,
+    newNaf,
+    newNieDni,
+    phone,
+    preferredName,
+    primaryStoreId,
+    scheduleType,
+    vacationDays,
+    weeklyHours,
+    workPermitExpiryDate,
+  ])
+  useUnsavedChangesGuard(isProfileDirty)
   const canManageLifecycle = role === 'owner' || role === 'hr'
   const canViewLeaves =
     role !== 'accountant' ||

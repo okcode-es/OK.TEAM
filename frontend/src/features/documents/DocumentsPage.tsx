@@ -51,6 +51,7 @@ import {
 } from '@/components/ui/sheet'
 import { InlineNotice } from '@/components/ui/inline-notice'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TruncatedText } from '@/components/ui/tooltip'
 import {
   Table,
   TableBody,
@@ -977,9 +978,11 @@ export function DocumentsPage() {
                               <span className="text-slate-500">
                                 {t('documents.detailDrawer.receiptUserAgent')}
                               </span>
-                              <p className="truncate font-mono text-[11px] text-slate-600">
-                                {receipt.user_agent}
-                              </p>
+                              <TruncatedText
+                                as="p"
+                                text={receipt.user_agent}
+                                className="font-mono text-[11px] text-slate-600"
+                              />
                             </div>
                             <div className="space-y-0.5">
                               <span className="text-slate-500">

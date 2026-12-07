@@ -2473,6 +2473,71 @@
         }
       }
     },
+    "/api/v1/shifts/batch": {
+      "post": {
+        "tags": [
+          "shifts"
+        ],
+        "summary": "Batch Create Shifts",
+        "operationId": "batch_create_shifts",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchCreateShiftsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchCreateShiftsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/shifts/{shift_id}": {
       "patch": {
         "tags": [
@@ -7021,6 +7086,58 @@
         ],
         "title": "AuthMeResponse"
       },
+      "BatchCreateShiftsRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CreateShiftRequest"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "BatchCreateShiftsRequest"
+      },
+      "BatchCreateShiftsResponse": {
+        "properties": {
+          "created_count": {
+            "type": "integer",
+            "title": "Created Count"
+          },
+          "skipped_count": {
+            "type": "integer",
+            "title": "Skipped Count"
+          },
+          "created": {
+            "items": {
+              "$ref": "#/components/schemas/ShiftResponse"
+            },
+            "type": "array",
+            "title": "Created"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/BatchSkippedShiftResponse"
+            },
+            "type": "array",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "created_count",
+          "skipped_count",
+          "created",
+          "skipped"
+        ],
+        "title": "BatchCreateShiftsResponse"
+      },
       "BatchReviewAttendanceDaysRequest": {
         "properties": {
           "employee_id": {
@@ -7076,6 +7193,60 @@
           "items"
         ],
         "title": "BatchReviewAttendanceDaysResponse"
+      },
+      "BatchShiftSkipReason": {
+        "type": "string",
+        "enum": [
+          "overlap",
+          "leave_conflict",
+          "part_time_cap",
+          "minor_daily_limit",
+          "unschedulable",
+          "forbidden",
+          "not_found",
+          "validation_error"
+        ],
+        "title": "BatchShiftSkipReason"
+      },
+      "BatchSkippedShiftResponse": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Employee Id"
+          },
+          "start_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start At Utc"
+          },
+          "end_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End At Utc"
+          },
+          "reason_code": {
+            "$ref": "#/components/schemas/BatchShiftSkipReason"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "employee_id",
+          "start_at_utc",
+          "end_at_utc",
+          "reason_code",
+          "detail"
+        ],
+        "title": "BatchSkippedShiftResponse"
       },
       "Body_bulkImportEmployees": {
         "properties": {

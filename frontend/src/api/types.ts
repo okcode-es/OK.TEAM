@@ -64,6 +64,14 @@ export type ShiftResponse = components['schemas']['ShiftResponse']
 export type ShiftMutationResponse =
   components['schemas']['ShiftMutationResponse']
 export type CreateShiftRequest = components['schemas']['CreateShiftRequest']
+export type BatchCreateShiftsRequest =
+  components['schemas']['BatchCreateShiftsRequest']
+export type BatchCreateShiftsResponse =
+  components['schemas']['BatchCreateShiftsResponse']
+export type BatchShiftSkipReason =
+  components['schemas']['BatchShiftSkipReason']
+export type BatchSkippedShiftResponse =
+  components['schemas']['BatchSkippedShiftResponse']
 export type UpdateShiftRequest = components['schemas']['UpdateShiftRequest']
 export type PublishWeekRequest = components['schemas']['PublishWeekRequest']
 export type PublishWeekResponse = components['schemas']['PublishWeekResponse']

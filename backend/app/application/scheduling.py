@@ -12,7 +12,9 @@ from app.application.employees import MUTABLE_STATUSES
 from app.domain.employees import Employee, EmploymentStatus, FrozenRecordError
 from app.domain.leaves import LeaveRequest, LeaveStatus, LeaveType, check_shift_leave_conflict
 from app.domain.organization import (
+    ConflictError,
     EntityNotFoundError,
+    Store,
     ValidationDomainError,
     validate_non_empty_text,
 )
@@ -23,7 +25,11 @@ from app.domain.repositories import (
     StoreRepository,
 )
 from app.domain.scheduling import (
+    MAX_BATCH_SHIFT_ITEMS,
+    BatchShiftSkipReason,
     ScheduleAlert,
+    ScheduleAlertCode,
+    ScheduleHardBlockError,
     Shift,
     ShiftStatus,
     check_shift_overlap,
@@ -35,7 +41,7 @@ from app.domain.scheduling import (
     validate_shift_bounds,
     week_utc_window,
 )
-from app.domain.security import AuthenticatedPrincipal, UserRole
+from app.domain.security import AuthenticatedPrincipal, ForbiddenScopeError, UserRole
 
 _SCHEDULE_WRITE_ROLES: frozenset[UserRole] = frozenset(
     {UserRole.OWNER, UserRole.HR, UserRole.STORE_MANAGER}
@@ -99,6 +105,22 @@ class UpdateShiftCommand:
 class ShiftMutationResult:
     shift: Shift
     alerts: list[ScheduleAlert]
+
+
+@dataclass(frozen=True, slots=True)
+class BatchSkippedShift:
+    index: int
+    employee_id: UUID
+    start_at_utc: datetime
+    end_at_utc: datetime
+    reason_code: BatchShiftSkipReason
+    detail: str
+
+
+@dataclass(frozen=True, slots=True)
+class BatchCreateShiftsResult:
+    created: list[Shift]
+    skipped: list[BatchSkippedShift]
 
 
 async def _resolve_employee_for_user(
@@ -412,6 +434,231 @@ class CreateShiftUseCase:
 
         created = await self._shift_repo.create(candidate)
         return ShiftMutationResult(shift=created, alerts=alerts)
+
+
+class BatchCreateShiftsUseCase:
+    """Create multiple shifts in one request, skipping conflicting/disallowed items cleanly."""
+
+    def __init__(
+        self,
+        shift_repo: ShiftRepository,
+        leave_repo: LeaveRepository,
+        employee_repo: EmployeeRepository,
+        store_repo: StoreRepository,
+    ) -> None:
+        self._shift_repo = shift_repo
+        self._leave_repo = leave_repo
+        self._employee_repo = employee_repo
+        self._store_repo = store_repo
+
+    async def execute(
+        self,
+        principal: AuthenticatedPrincipal,
+        items: list[CreateShiftCommand],
+        *,
+        now_utc: datetime,
+    ) -> BatchCreateShiftsResult:
+        _require_schedule_write_role(principal)
+        if not items:
+            raise ValidationDomainError("At least one shift item is required")
+        if len(items) > MAX_BATCH_SHIFT_ITEMS:
+            raise ValidationDomainError(
+                f"Batch shift creation cannot exceed {MAX_BATCH_SHIFT_ITEMS} items per request"
+            )
+
+        now = now_utc.astimezone(UTC)
+
+        # Compute per-employee UTC shift fetch window once so each employee is queried at most once.
+        emp_windows: dict[UUID, tuple[datetime, datetime]] = {}
+        for item in items:
+            if item.start_at_utc.tzinfo is None or item.end_at_utc.tzinfo is None:
+                continue
+            s_utc = item.start_at_utc.astimezone(UTC)
+            e_utc = item.end_at_utc.astimezone(UTC)
+            if e_utc <= s_utc:
+                continue
+            prev = emp_windows.get(item.employee_id)
+            if prev is None:
+                emp_windows[item.employee_id] = (s_utc, e_utc)
+            else:
+                emp_windows[item.employee_id] = (min(prev[0], s_utc), max(prev[1], e_utc))
+
+        employee_cache: dict[UUID, Employee | None] = {}
+        store_cache: dict[UUID, Store | None] = {}
+        shifts_cache: dict[UUID, list[Shift]] = {}
+        leaves_cache: dict[UUID, list[LeaveRequest]] = {}
+
+        created_shifts: list[Shift] = []
+        skipped_items: list[BatchSkippedShift] = []
+
+        def _skip(
+            index: int,
+            cmd: CreateShiftCommand,
+            reason: BatchShiftSkipReason,
+            detail: str,
+        ) -> None:
+            skipped_items.append(
+                BatchSkippedShift(
+                    index=index,
+                    employee_id=cmd.employee_id,
+                    start_at_utc=cmd.start_at_utc,
+                    end_at_utc=cmd.end_at_utc,
+                    reason_code=reason,
+                    detail=detail,
+                )
+            )
+
+        for idx, cmd in enumerate(items):
+            if cmd.status == ShiftStatus.CANCELLED:
+                _skip(
+                    idx,
+                    cmd,
+                    BatchShiftSkipReason.VALIDATION_ERROR,
+                    "Cannot create a shift directly in cancelled status",
+                )
+                continue
+
+            try:
+                start_utc, end_utc, break_mins = validate_shift_bounds(
+                    cmd.start_at_utc, cmd.end_at_utc, cmd.planned_break_minutes
+                )
+                notes = (
+                    validate_non_empty_text(cmd.notes, field="notes", max_length=500)
+                    if cmd.notes.strip()
+                    else ""
+                )
+            except ValidationDomainError as exc:
+                _skip(idx, cmd, BatchShiftSkipReason.VALIDATION_ERROR, str(exc))
+                continue
+
+            if cmd.employee_id not in employee_cache:
+                employee_cache[cmd.employee_id] = await self._employee_repo.get_by_id(
+                    principal.tenant_id, cmd.employee_id
+                )
+            employee = employee_cache[cmd.employee_id]
+            if employee is None:
+                _skip(
+                    idx,
+                    cmd,
+                    BatchShiftSkipReason.NOT_FOUND,
+                    f"Employee {cmd.employee_id} not found",
+                )
+                continue
+
+            target_store_id = cmd.store_id or employee.primary_store_id
+            try:
+                principal.require_store_access(principal.tenant_id, target_store_id)
+                _require_shift_employee_scope(principal, employee, target_store_id)
+            except ForbiddenScopeError as exc:
+                _skip(idx, cmd, BatchShiftSkipReason.FORBIDDEN, str(exc))
+                continue
+
+            try:
+                ensure_employee_schedulable(employee)
+            except ValidationDomainError as exc:
+                _skip(idx, cmd, BatchShiftSkipReason.UNSCHEDULABLE, str(exc))
+                continue
+
+            if target_store_id not in store_cache:
+                store_cache[target_store_id] = await self._store_repo.get_by_id(
+                    principal.tenant_id, target_store_id
+                )
+            store = store_cache[target_store_id]
+            if store is None:
+                _skip(
+                    idx,
+                    cmd,
+                    BatchShiftSkipReason.NOT_FOUND,
+                    f"Store {target_store_id} not found",
+                )
+                continue
+
+            if employee.id not in shifts_cache:
+                min_s, max_e = emp_windows.get(employee.id, (start_utc, end_utc))
+                loaded_shifts = await self._shift_repo.list_by_employee_window(
+                    principal.tenant_id,
+                    employee.id,
+                    window_start_utc=min_s - timedelta(days=14),
+                    window_end_utc=max_e + timedelta(days=14),
+                )
+                shifts_cache[employee.id] = list(loaded_shifts)
+            existing_shifts = shifts_cache[employee.id]
+
+            try:
+                check_shift_overlap(
+                    candidate_id=None,
+                    start_at_utc=start_utc,
+                    end_at_utc=end_utc,
+                    existing_shifts=existing_shifts,
+                )
+            except ConflictError as exc:
+                _skip(idx, cmd, BatchShiftSkipReason.OVERLAP, str(exc))
+                continue
+
+            if employee.id not in leaves_cache:
+                loaded_leaves = await self._leave_repo.list_by_employee(
+                    principal.tenant_id, employee.id
+                )
+                leaves_cache[employee.id] = list(loaded_leaves)
+            emp_leaves = leaves_cache[employee.id]
+
+            try:
+                check_shift_leave_conflict(
+                    start_at_utc=start_utc,
+                    end_at_utc=end_utc,
+                    store_timezone=store.timezone,
+                    approved_leaves=emp_leaves,
+                )
+            except ConflictError:
+                _skip(
+                    idx,
+                    cmd,
+                    BatchShiftSkipReason.LEAVE_CONFLICT,
+                    "Shift conflicts with an approved leave",
+                )
+                continue
+
+            candidate = Shift(
+                id=uuid4(),
+                tenant_id=principal.tenant_id,
+                store_id=store.id,
+                employee_id=employee.id,
+                start_at_utc=start_utc,
+                end_at_utc=end_utc,
+                planned_break_minutes=break_mins,
+                status=cmd.status,
+                notes=notes,
+                created_by_user_id=principal.user_id,
+                published_by_user_id=(
+                    principal.user_id if cmd.status == ShiftStatus.PUBLISHED else None
+                ),
+                published_at_utc=now if cmd.status == ShiftStatus.PUBLISHED else None,
+                retention_until=compute_shift_retention_until(end_utc),
+                created_at=now,
+                updated_at=now,
+            )
+
+            try:
+                enforce_hard_schedule_blocks(
+                    employee=employee,
+                    candidate_shift=candidate,
+                    store_timezone=store.timezone,
+                    week_shifts=existing_shifts,
+                )
+            except ScheduleHardBlockError as exc:
+                reason = (
+                    BatchShiftSkipReason.PART_TIME_CAP
+                    if exc.code == ScheduleAlertCode.PART_TIME_OVERTIME_PROHIBITED
+                    else BatchShiftSkipReason.MINOR_DAILY_LIMIT
+                )
+                _skip(idx, cmd, reason, str(exc))
+                continue
+
+            created = await self._shift_repo.create(candidate)
+            existing_shifts.append(created)
+            created_shifts.append(created)
+
+        return BatchCreateShiftsResult(created=created_shifts, skipped=skipped_items)
 
 
 class UpdateShiftUseCase:

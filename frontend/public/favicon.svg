@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#2563EB" />
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2" />
+  <text
+    x="32"
+    y="41"
+    text-anchor="middle"
+    fill="#FFFFFF"
+    font-family="Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif"
+    font-size="28"
+    font-weight="700"
+    letter-spacing="-1.2"
+  >ok</text>
+</svg>

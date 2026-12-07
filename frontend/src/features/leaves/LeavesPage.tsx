@@ -31,6 +31,7 @@ import {
   type AttendanceNavigationIntent,
 } from '@/features/attendance/AttendancePage'
 import { EmployeeCombobox } from '@/components/EmployeeCombobox'
+import { TruncatedText } from '@/components/ui/tooltip'
 import { AssignLeaveSheet } from '@/features/leaves/AssignLeaveSheet'
 import { LeaveEntitlementDialog } from '@/features/leaves/LeaveEntitlementDialog'
 import { TeamCalendarGantt } from '@/features/leaves/TeamCalendarGantt'
@@ -728,9 +729,10 @@ function LeavesWorkspace({
         id: 'reason',
         header: t('leaves.columns.reason'),
         cell: ({ row }) => (
-          <span className="block max-w-xs truncate text-slate-600">
-            {row.original.reason || '—'}
-          </span>
+          <TruncatedText
+            text={row.original.reason || '—'}
+            className="max-w-xs text-slate-600"
+          />
         ),
       },
     ],

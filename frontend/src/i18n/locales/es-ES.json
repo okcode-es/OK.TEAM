@@ -671,7 +671,65 @@
       "cancelShift": "Anular turno",
       "cancelling": "Anulando…",
       "close": "Cerrar",
-      "targetStore": "Tienda del turno"
+      "targetStore": "Tienda del turno",
+      "applyDaysLabel": "Aplicar también a otros días de esta semana",
+      "applyDaysHint": "Por defecto solo crea el día actual; al marcar varios días se omiten conflictos y ausencias.",
+      "applyWeekdays": "Lun–Vie",
+      "applyCurrentOnly": "Solo este día",
+      "saveBatch": "Crear {{count}} turnos"
+    },
+    "quickSchedule": "Turnos rápidos",
+    "quickScheduleRowAction": "Semana",
+    "batch": {
+      "title": "Programación rápida por lotes",
+      "description": "Genera turnos para toda la semana ({{timezone}}) de una sola vez. Se omitirán automáticamente conflictos, ausencias aprobadas y límites legales.",
+      "employeesLabel": "Seleccionar empleados",
+      "employeesSelected": "{{selected}} / {{total}} seleccionados",
+      "selectAll": "Todos",
+      "clearSelection": "Ninguno",
+      "searchEmployees": "Buscar por nombre o código…",
+      "noMatchingEmployees": "No hay empleados que coincidan",
+      "daysLabel": "Días de la semana",
+      "presetWeekdays": "Lun–Vie",
+      "presetMonSat": "Lun–Sáb",
+      "presetFullWeek": "Toda la semana",
+      "clearDays": "Limpiar",
+      "timePresetsLabel": "Horarios rápidos",
+      "presetMorning": "Mañana 09:00–17:00",
+      "presetAfternoon": "Tarde 14:00–22:00",
+      "presetFullDay": "Estándar 10:00–18:30",
+      "startTime": "Hora de entrada",
+      "endTime": "Hora de salida",
+      "overnightBadge": "Nocturno +1 día",
+      "plannedBreak": "Pausa prevista (min)",
+      "targetStore": "Tienda del turno",
+      "storeAuto": "Tienda principal de cada empleado",
+      "status": "Estado inicial",
+      "notes": "Notas del turno",
+      "notesPlaceholder": "Ej.: Turno habitual, caja, reposición…",
+      "previewTitle": "Resumen previo",
+      "previewShiftsCount": "Se generarán {{total}} turnos ({{employees}} empleados × {{days}} días)",
+      "previewHours": "{{perShift}} h netas/turno · +{{perEmployee}} h/empleado",
+      "previewSkipNote": "Los solapamientos, ausencias aprobadas y límites legales (tiempo parcial / menores) se omitirán sin detener el resto.",
+      "invalidTime": "Horario o pausa no válidos: la duración del turno debe superar los minutos de pausa.",
+      "limitExceeded": "Máximo {{max}} turnos por lote (actual: {{count}}). Divida la selección en dos tandas.",
+      "breakWarning": "Aviso: para jornadas continuas > 6 h, el Art. 34.4 ET exige al menos 15 min de pausa.",
+      "submit": "Crear {{count}} turnos",
+      "submitting": "Creando turnos…",
+      "cancel": "Cancelar",
+      "successSummary": "Se crearon {{created}} turnos correctamente.",
+      "partialSummary": "Se crearon {{created}} turnos y se omitieron {{skipped}} ({{reasons}}).",
+      "allSkippedSummary": "No se crearon nuevos turnos; se omitieron los {{skipped}} ({{reasons}}).",
+      "skipReasons": {
+        "overlap": "solapamiento {{count}}",
+        "leave_conflict": "ausencia aprobada {{count}}",
+        "part_time_cap": "límite tiempo parcial {{count}}",
+        "minor_daily_limit": "límite diario menor {{count}}",
+        "unschedulable": "no programable {{count}}",
+        "forbidden": "sin permisos {{count}}",
+        "not_found": "no encontrado {{count}}",
+        "validation_error": "error de validación {{count}}"
+      }
     },
     "filterDepartment": "Filtrar por departamento",
     "allDepartments": "Todos los departamentos",
@@ -1030,7 +1088,13 @@
     "selectEmployee": "Seleccionar empleado",
     "searchEmployeePlaceholder": "Buscar por nombre o código...",
     "noMatchingEmployees": "No se encontraron empleados",
-    "clearSelection": "Limpiar selección"
+    "clearSelection": "Limpiar selección",
+    "unsavedChanges": {
+      "title": "¿Descartar los cambios sin guardar?",
+      "description": "Hay modificaciones pendientes de guardar. Si sales ahora, se perderán.",
+      "stay": "Seguir editando",
+      "discard": "Descartar y salir"
+    }
   },
   "clock": {
     "workModeLabel": "Modalidad",
@@ -1406,5 +1470,30 @@
       "exportedPng": "Organigrama exportado en PNG (HD)",
       "exportedSvg": "Organigrama exportado en SVG"
     }
+  },
+  "commandPalette": {
+    "title": "Búsqueda rápida",
+    "triggerLabel": "Buscar páginas o empleados…",
+    "triggerShort": "Buscar",
+    "placeholder": "Escribe una página, acción o nombre de empleado…",
+    "noResults": "No se encontraron páginas ni empleados",
+    "loadingEmployees": "Cargando directorio de empleados…",
+    "groups": {
+      "pages": "Navegación",
+      "employees": "Empleados",
+      "actions": "Acciones rápidas"
+    },
+    "actions": {
+      "switchToEs": "Cambiar idioma a Español",
+      "switchToZh": "Cambiar idioma a Chino (中文)",
+      "openMyProfile": "Abrir mi perfil personal"
+    },
+    "hints": {
+      "navigate": "Mover",
+      "select": "Abrir",
+      "close": "Cerrar"
+    },
+    "breadcrumbAria": "Ruta de navegación",
+    "employeeDetailFallback": "Ficha de empleado"
   }
 }

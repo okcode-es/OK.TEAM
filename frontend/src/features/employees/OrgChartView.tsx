@@ -51,6 +51,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TruncatedText } from '@/components/ui/tooltip'
 import { useAuth } from '@/features/auth/AuthContext'
 import { normalizeDepartment } from '@/features/employees/department'
 import {
@@ -756,9 +757,12 @@ export function OrgChartView({ onOpenFullProfile }: OrgChartViewProps) {
               className="h-9 w-9"
             />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-semibold text-slate-900">
-                {node.full_name}
-              </div>
+              <TruncatedText
+                as="div"
+                interactive
+                text={node.full_name}
+                className="text-[13px] font-semibold text-slate-900"
+              />
               {isBridge && (
                 <span className="inline-block text-[10px] font-medium text-slate-600">
                   {t('orgChart.bridgeLabel')}
@@ -770,39 +774,55 @@ export function OrgChartView({ onOpenFullProfile }: OrgChartViewProps) {
           {/* Customized Visible Fields */}
           <div className="mt-2 space-y-1 text-[11.5px] text-slate-600">
             {visibleFields.jobTitle && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <Briefcase
                   className="h-3.5 w-3.5 shrink-0 text-slate-500"
                   aria-hidden="true"
                 />
-                <span className="truncate">{node.job_title || '—'}</span>
+                <TruncatedText
+                  interactive
+                  text={node.job_title || '—'}
+                  className="min-w-0 flex-1"
+                />
               </div>
             )}
             {visibleFields.department && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <Building2
                   className="h-3.5 w-3.5 shrink-0 text-slate-500"
                   aria-hidden="true"
                 />
-                <span className="truncate">{node.department_name || '—'}</span>
+                <TruncatedText
+                  interactive
+                  text={node.department_name || '—'}
+                  className="min-w-0 flex-1"
+                />
               </div>
             )}
             {visibleFields.store && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <StoreIcon
                   className="h-3.5 w-3.5 shrink-0 text-slate-500"
                   aria-hidden="true"
                 />
-                <span className="truncate">{node.store_name || '—'}</span>
+                <TruncatedText
+                  interactive
+                  text={node.store_name || '—'}
+                  className="min-w-0 flex-1"
+                />
               </div>
             )}
             {visibleFields.workEmail && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <Mail
                   className="h-3.5 w-3.5 shrink-0 text-slate-500"
                   aria-hidden="true"
                 />
-                <span className="truncate">{node.work_email || '—'}</span>
+                <TruncatedText
+                  interactive
+                  text={node.work_email || '—'}
+                  className="min-w-0 flex-1"
+                />
               </div>
             )}
           </div>

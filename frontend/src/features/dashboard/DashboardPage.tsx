@@ -53,6 +53,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { InlineNotice } from '@/components/ui/inline-notice'
+import { TruncatedText } from '@/components/ui/tooltip'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useClockState } from '@/features/clock/ClockStateContext'
@@ -445,14 +446,16 @@ export function DashboardPage({
                     <button
                       type="button"
                       onClick={() => onOpenEmployeeProfile(item.employee_id)}
-                      className="truncate text-left text-xs font-semibold text-slate-900 hover:text-[#2563EB] hover:underline"
+                      className="block max-w-full text-left text-xs font-semibold text-slate-900 hover:text-[#2563EB] hover:underline"
                     >
-                      {item.full_name}
+                      <TruncatedText interactive text={item.full_name} />
                     </button>
                   ) : (
-                    <div className="truncate text-xs font-semibold text-slate-900">
-                      {item.full_name}
-                    </div>
+                    <TruncatedText
+                      as="div"
+                      text={item.full_name}
+                      className="text-xs font-semibold text-slate-900"
+                    />
                   )}
                   <div className="truncate text-[11px] text-slate-500">
                     {item.kind === 'anniversary'
@@ -526,7 +529,7 @@ export function DashboardPage({
                 <Select value={storeFilter} onValueChange={setStoreFilter}>
                   <SelectTrigger
                     aria-label={t('dashboard.allStores')}
-                    className="h-9 w-auto min-w-[144px] max-w-[200px] rounded-xl border-slate-200/75 bg-white text-xs text-slate-700 shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
+                    className="h-9 min-w-[140px] flex-1 rounded-xl border-slate-200/75 bg-white text-xs text-slate-700 shadow-[0_1px_4px_rgba(15,23,42,0.03)] sm:w-auto sm:max-w-[200px] sm:flex-none"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -550,7 +553,7 @@ export function DashboardPage({
                     aria-label={
                       isEs ? 'Todos los departamentos' : '全部部门'
                     }
-                    className="h-9 w-auto min-w-[144px] max-w-[200px] rounded-xl border-slate-200/75 bg-white text-xs text-slate-700 shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
+                    className="h-9 min-w-[140px] flex-1 rounded-xl border-slate-200/75 bg-white text-xs text-slate-700 shadow-[0_1px_4px_rgba(15,23,42,0.03)] sm:w-auto sm:max-w-[200px] sm:flex-none"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -1321,14 +1324,23 @@ export function DashboardPage({
                           status={clockState?.status}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-slate-900">
-                            {myDashboard.employee.full_name}
-                          </div>
-                          <div className="truncate text-xs text-slate-500">
-                            {myDashboard.employee.job_title ||
+                          <TruncatedText
+                            as="div"
+                            interactive
+                            text={myDashboard.employee.full_name}
+                            className="text-sm font-semibold text-slate-900"
+                          />
+                          <TruncatedText
+                            as="div"
+                            interactive
+                            text={
+                              myDashboard.employee.job_title ||
                               myDashboard.employee.department ||
-                              myDashboard.employee.store_name}
-                          </div>
+                              myDashboard.employee.store_name ||
+                              ''
+                            }
+                            className="text-xs text-slate-500"
+                          />
                         </div>
                       </button>
 
@@ -1456,14 +1468,19 @@ export function DashboardPage({
                           : undefined
                       }
                     />
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-slate-900">
-                        {m.full_name}
-                      </div>
-                      <div className="truncate text-xs text-slate-500 tabular-nums">
-                        {m.employee_code} · {m.store_name}
-                        {m.department ? ` · ${m.department}` : ''}
-                      </div>
+                    <div className="min-w-0 flex-1">
+                      <TruncatedText
+                        as="div"
+                        interactive
+                        text={m.full_name}
+                        className="text-sm font-medium text-slate-900"
+                      />
+                      <TruncatedText
+                        as="div"
+                        interactive
+                        text={`${m.employee_code} · ${m.store_name}${m.department ? ` · ${m.department}` : ''}`}
+                        className="text-xs text-slate-500 tabular-nums"
+                      />
                     </div>
                   </div>
                   {m.since_utc && (

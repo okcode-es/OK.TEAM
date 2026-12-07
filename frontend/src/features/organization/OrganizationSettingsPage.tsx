@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/AuthContext'
 import { isImeComposing, SPAIN_TIMEZONES } from '@/lib/ime'
 import { toast } from '@/lib/toast'
+import { useUnsavedChangesGuard } from '@/lib/unsavedChanges'
 
 export function OrganizationSettingsPage() {
   const { t } = useTranslation()
@@ -40,6 +41,18 @@ export function OrganizationSettingsPage() {
   const [cifNif, setCifNif] = useState('')
   const [defaultTimezone, setDefaultTimezone] = useState('Europe/Madrid')
   const [defaultLocale, setDefaultLocale] = useState<'zh-CN' | 'es-ES'>('zh-CN')
+
+  const isOrgDirty =
+    isOwner &&
+    !loading &&
+    tenant !== null &&
+    (legalName !== tenant.legal_name ||
+      tradeName !== tenant.trade_name ||
+      cifNif !== tenant.cif_nif ||
+      defaultTimezone !== tenant.default_timezone ||
+      defaultLocale !==
+        (tenant.default_locale === 'es-ES' ? 'es-ES' : 'zh-CN'))
+  useUnsavedChangesGuard(isOrgDirty)
 
   const loadTenant = useCallback(async () => {
     setLoading(true)

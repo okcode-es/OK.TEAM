@@ -472,6 +472,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shifts/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Create Shifts */
+        post: operations["batch_create_shifts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shifts/{shift_id}": {
         parameters: {
             query?: never;
@@ -1619,6 +1636,22 @@ export interface components {
             /** Tenants */
             tenants: components["schemas"]["TenantMembershipSummaryResponse"][];
         };
+        /** BatchCreateShiftsRequest */
+        BatchCreateShiftsRequest: {
+            /** Items */
+            items: components["schemas"]["CreateShiftRequest"][];
+        };
+        /** BatchCreateShiftsResponse */
+        BatchCreateShiftsResponse: {
+            /** Created Count */
+            created_count: number;
+            /** Skipped Count */
+            skipped_count: number;
+            /** Created */
+            created: components["schemas"]["ShiftResponse"][];
+            /** Skipped */
+            skipped: components["schemas"]["BatchSkippedShiftResponse"][];
+        };
         /** BatchReviewAttendanceDaysRequest */
         BatchReviewAttendanceDaysRequest: {
             /**
@@ -1643,6 +1676,34 @@ export interface components {
         BatchReviewAttendanceDaysResponse: {
             /** Items */
             items: components["schemas"]["AttendanceDayReviewResponse"][];
+        };
+        /**
+         * BatchShiftSkipReason
+         * @enum {string}
+         */
+        BatchShiftSkipReason: "overlap" | "leave_conflict" | "part_time_cap" | "minor_daily_limit" | "unschedulable" | "forbidden" | "not_found" | "validation_error";
+        /** BatchSkippedShiftResponse */
+        BatchSkippedShiftResponse: {
+            /** Index */
+            index: number;
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /**
+             * Start At Utc
+             * Format: date-time
+             */
+            start_at_utc: string;
+            /**
+             * End At Utc
+             * Format: date-time
+             */
+            end_at_utc: string;
+            reason_code: components["schemas"]["BatchShiftSkipReason"];
+            /** Detail */
+            detail: string;
         };
         /** Body_bulkImportEmployees */
         Body_bulkImportEmployees: {
@@ -5518,6 +5579,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShiftMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batch_create_shifts: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Tenant-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCreateShiftsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCreateShiftsResponse"];
                 };
             };
             /** @description Validation Error */

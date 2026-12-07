@@ -1,4 +1,51 @@
-# okTeam handoff — Login Page Restored, UI/UX Kit & Enterprise Avatar
+# okTeam handoff — One-Click Batch Scheduling & UI/UX Craft Sprint
+
+## One-Click Batch Shift Scheduling (2026-12-04)
+
+- **Backend Batch Endpoint (`POST /api/v1/shifts/batch`)**:
+  - Added `MAX_BATCH_SHIFT_ITEMS = 200`, `BatchShiftSkipReason`, and `ScheduleHardBlockError(ValidationDomainError)` in `backend/app/domain/scheduling.py` (stdlib-only, backwards-compatible with single-shift error handling).
+  - Added `BatchCreateShiftsUseCase` (`BatchSkippedShift`, `BatchCreateShiftsResult`) in `backend/app/application/scheduling.py`: enforces write role (`owner`/`hr`/`store_manager`), caches per-employee shift windows and leaves once per batch, validates tenant/store/department scope before reading employee data, and skips conflicting/blocked items without aborting valid ones (`overlap`, `leave_conflict` with generic non-leaking detail, `part_time_cap`, `minor_daily_limit`, `unschedulable`, `forbidden`, `not_found`, `validation_error`), appending newly created shifts in-memory so intra-batch overlaps and incremental part-time weekly hour caps (Art. 12.4.c ET) are enforced accurately.
+  - Added Pydantic v2 schemas (`BatchCreateShiftsRequest`, `BatchSkippedShiftResponse`, `BatchCreateShiftsResponse`) and `POST /api/v1/shifts/batch` (`operation_id="batch_create_shifts"`) in `backend/app/interfaces/api/shifts.py`.
+  - Added `backend/tests/test_batch_scheduling.py` (4 test suites covering happy path, existing & intra-batch overlap skipping, non-leaking medical leave conflict skipping, incremental part-time cap & minor daily max, and RBAC/scope/unschedulable/validation).
+- **Contract Sync & Frontend UI**:
+  - Synced `contracts/openapi.json` and `frontend/src/api/generated/schema.d.ts` via `.\scripts\sync-contracts.ps1`; re-exported batch DTO types in `frontend/src/api/types.ts`.
+  - Created `frontend/src/features/schedule/QuickScheduleSheet.tsx` and `frontend/src/features/schedule/batchToast.ts`: multi-employee selector with `<UserAvatar>` + weekly hours + search + select-all/clear, Mon–Sun weekday toggle pills with presets (`周一至周五`/`周一至周六`/`整周 7 天`), 3 quick time presets (`09:00–17:00`, `14:00–22:00`, `10:00–18:30`), automatic overnight `+1 day` detection, Art. 34.4 ET 15-min break advisory, live shift/hour preview, and categorized skip-reason toast summary.
+  - Updated `frontend/src/features/schedule/SchedulePage.tsx`: added toolbar「一键排班」(`Turnos rápidos`), per-row「排本周」(`Semana`) shortcut that pre-selects only that employee, and multi-day apply toggles inside the single-cell「新建班次」drawer (automatically routes `>1` day to `/api/v1/shifts/batch`).
+  - Updated `frontend/src/i18n/locales/zh-CN.json` and `es-ES.json` (`1203/1203` keys in parity).
+- **Verification**:
+  - `.\scripts\quality-gate.ps1 -Scope all`: domain purity (17 files), ruff, mypy (67 files), pytest (`156 passed`), `tsc --noEmit`, `eslint` (`0 errors, 0 warnings`).
+  - `docker compose up -d --build --no-deps backend frontend` succeeded; Chrome DevTools E2E (`1440×900`) verified 35-item batch submission (32 created + 3 skipped for part-time cap), duplicate overlap skipping, per-row single-employee pre-selection, single-cell multi-day batch creation, and `es-ES` rendering with `overflowX: 0`.
+
+## UI/UX Polish Follow-up: Select Unification, Ctrl/Cmd+K + Breadcrumbs & Truncated Tooltips (2026-12-03)
+
+- **Item 2 — Site-Wide Select & Combobox Unification (57 instances)**:
+  - Verified `0` native `<select>` and `0` native `<option>` elements remain in `frontend/src` — all 57 dropdowns across 23 files already use Radix `<Select>` (`@/components/ui/select`).
+  - Upgraded `frontend/src/components/ui/select.tsx` so all 57 dropdowns inherit `position="popper"` (`sideOffset={4}`, clean trigger-width alignment without viewport clipping), rotating chevron transitions, subtle hover borders, and brand cobalt `#2563EB` active states (`data-[state=checked]`).
+  - Preserved dark-surface hover states for the 2 sidebar tenant `<SelectTrigger>` instances in `AppShell.tsx` and aligned `frontend/src/components/EmployeeCombobox.tsx` tokens (`rounded-lg`, `h-10`, `focus-visible:ring-4 focus-visible:ring-blue-600/10`, `rounded-xl` popover) with `Select`.
+- **Item 6 — `Ctrl/Cmd+K` Global Quick Search & Topbar Breadcrumbs**:
+  - Added `frontend/src/components/layout/CommandPalette.tsx` using a native modal `<dialog>` (`showModal()`, `closedby="any"` + pointerdown/pointerup outside-click fallback for Safari, `overscroll-behavior: contain` on `dialog:modal` & `dialog::backdrop`, `<h1>` accessible title, no redundant `role="dialog"` / `aria-modal`).
+  - Supports `Ctrl+K` / `Cmd+K` shortcut (blocked when Kiosk-locked), IME-safe keyboard navigation (`↑↓`, `Enter`, native `Esc`), cross-language (`zh-CN` / `es-ES`) keyword search across RBAC-filtered pages, quick actions, and lazy-loaded tenant-cached employees (`GET /api/v1/employees` for non-employee roles).
+  - Upgraded `AppShell.tsx` desktop topbar with clickable 3-level `<nav>` breadcrumbs (`Company > Section > Employee Name` synced via `onEmployeeLoaded` from `EmployeeProfilePage.tsx`) and mobile compact section header, plus low-key topbar search trigger in `QuickClockBar.tsx`.
+- **Item 7 — High-Frequency Truncated Tooltips & Mobile Readability**:
+  - Added `frontend/src/components/ui/tooltip.tsx` (`TooltipProvider`, `Tooltip`, `TooltipTrigger`, `TooltipContent`, and `ResizeObserver`-backed `TruncatedText` that mounts a keyboard-accessible tooltip only when `scrollWidth > clientWidth`, hiding redundant tooltip text from AT via `aria-hidden="true"`).
+  - Applied `TruncatedText` / Radix `Tooltip` across collapsed sidebar nav items (`AppShell.tsx`), `TeamCalendarGantt.tsx` (member rows & leave bars), `LeavesPage.tsx` (reason column), `DocumentsPage.tsx` (receipt user agent), `OrgChartView.tsx` (card fields), `DashboardPage.tsx` (Celebrations, Personal Quick Card, Who's In drawer), and `EmployeesPage.tsx` (card view).
+  - Improved mobile readability: `TeamCalendarGantt.tsx` responsive sticky column (`160px` mobile / `224px` `sm:+` with CSS variable-aligned Today indicator + WCAG AA `text-slate-500` headers), flexible mobile Dashboard filter selects, and `env(safe-area-inset-bottom)` clearance in `MobileBottomNav.tsx` & `MobileClockFloatingBar.tsx`.
+- **Verification**: i18n parity `1149/1149` (`zh-CN.json` / `es-ES.json`), `.\scripts\quality-gate.ps1 -Scope frontend` (`tsc --noEmit` + `eslint` 0 errors / 0 warnings), `docker compose up -d --build --no-deps frontend` succeeded, and Chrome DevTools desktop (`1440×900`) + mobile E2E verified 3-level breadcrumbs, `Ctrl+K` native `<dialog>` cross-language search & navigation, `<Select>` popper, `160px` mobile Gantt sticky column, `overflowX: 0`, and `0` console errors.
+
+## UI/UX P0/P1 Craft Sprint (2026-12-03)
+
+- **Typography, Brand Favicon & Dynamic Page Titles**:
+  - Installed and bundled self-hosted `@fontsource-variable/inter` in `frontend/src/main.tsx` and `frontend/src/index.css` (EU/GDPR-safe, zero external font requests, full Spanish Latin-ext coverage + crisp `tabular-nums`).
+  - Added brand vector favicon `frontend/public/favicon.svg` and `<meta name="theme-color" content="#0B1120" />` in `frontend/index.html`.
+  - Added locale- and route-aware `document.title` synchronization in `frontend/src/app/App.tsx` (e.g., `工作台 · okTeam HR`, `Inicio · okTeam HR`, `组织与员工 · okTeam HR`).
+- **Compositor Overlay Animations & Tactile Button Feedback**:
+  - Replaced non-functioning Tailwind v3 `animate-in`/`animate-out` classes in `sheet.tsx` (added `data-side`), `alert-dialog.tsx`, and `select.tsx` with compositor-only (`opacity`/`transform`) keyframe animations in `frontend/src/index.css` (`160–220ms`) scoped inside `@media (prefers-reduced-motion: no-preference)`, removing the jarring global `animation-duration: 0.01ms` override.
+  - Enabled default `cursor: pointer` for interactive buttons in `index.css` and `motion-safe:active:scale-[0.985]` press feedback in `frontend/src/components/ui/button.tsx`.
+- **History API URL Routing Sync with Kiosk-Lock Safety**:
+  - Added `frontend/src/lib/router.ts` (`parseWorkspaceLocation`, `buildWorkspacePath`) and synced `App.tsx` + controlled `EmployeesPage.tsx` (`selectedEmployeeId` / `onSelectEmployeeId`) so `/`, `/employees`, `/employees/:id`, `/attendance`, etc. survive `F5` reload, support browser Back/Forward (`popstate`), and preserve strict Kiosk-lock containment.
+- **Unsaved Changes Protection on High-Value Forms**:
+  - Added `frontend/src/lib/unsavedChanges.ts` + `frontend/src/lib/UnsavedChangesContext.tsx` (bilingual Radix `AlertDialog` + `beforeunload`) and wired `useUnsavedChangesGuard` into `EmployeeProfilePage.tsx`, `OrganizationSettingsPage.tsx`, `BreakPolicyForm.tsx`, and `ManualDayClockSheet.tsx` (`1132/1132` i18n keys in parity).
+- **Verification**: `.\scripts\quality-gate.ps1 -Scope frontend` (`tsc --noEmit` + `eslint` 0 errors / 0 warnings), `npm run build`, `docker compose up -d --build --no-deps frontend`, and Chrome DevTools E2E verification (`Inter Variable` loaded, `/favicon.svg` 200, dynamic titles in `zh-CN`/`es-ES`, `/employees/:id` full reload + `history.back()`, centered `AlertDialog` with `okteam-dialog-in` animation, 0 overflow, 0 console errors).
 
 ## Login Page Restored to Original `HEAD` Fluid Design (2026-12-03)
 

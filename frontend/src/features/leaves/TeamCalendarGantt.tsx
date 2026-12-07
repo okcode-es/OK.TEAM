@@ -27,6 +27,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  TruncatedText,
+} from '@/components/ui/tooltip'
 import { isImeComposing } from '@/lib/ime'
 import { capitalizeFirstLetter } from '@/lib/spain'
 import { cn } from '@/lib/utils'
@@ -367,14 +373,14 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
         <div className="overflow-hidden rounded-2xl border border-slate-200/55 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
           <div ref={scrollRef} className="overflow-x-auto">
             <div
-              className="relative min-w-max"
+              className="relative min-w-max [--gantt-left-col:10rem] sm:[--gantt-left-col:14rem]"
               style={{
-                width: `${224 + days.length * DAY_COL_WIDTH}px`,
+                width: `calc(var(--gantt-left-col) + ${days.length * DAY_COL_WIDTH}px)`,
               }}
             >
               {/* Row 1: Months */}
               <div className="flex border-b border-slate-200 bg-slate-50/90">
-                <div className="sticky left-0 z-20 flex w-56 shrink-0 items-center gap-2 border-r border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700">
+                <div className="sticky left-0 z-20 flex w-[var(--gantt-left-col)] shrink-0 items-center gap-2 border-r border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 sm:px-4">
                   <Users className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
                   <span className="tabular-nums">
                     {data.members.length} {isEs ? 'personas' : '人'}
@@ -395,7 +401,7 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
 
               {/* Row 2: ISO Weeks */}
               <div className="flex border-b border-slate-200 bg-slate-50/50">
-                <div className="sticky left-0 z-20 w-56 shrink-0 border-r border-slate-200 bg-slate-50 px-4 py-1 text-[10px] font-medium text-slate-400 uppercase">
+                <div className="sticky left-0 z-20 w-[var(--gantt-left-col)] shrink-0 border-r border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-medium text-slate-500 uppercase sm:px-4">
                   {isEs ? 'Semana ISO' : 'ISO 周次'}
                 </div>
                 <div className="flex">
@@ -403,7 +409,7 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
                     <div
                       key={wg.key}
                       style={{ width: `${wg.count * DAY_COL_WIDTH}px` }}
-                      className="border-r border-slate-200/80 px-1.5 py-1 text-center text-[10px] font-semibold text-slate-500 tabular-nums"
+                      className="border-r border-slate-200/80 px-1.5 py-1 text-center text-[11px] font-semibold text-slate-500 tabular-nums"
                     >
                       {wg.label}
                     </div>
@@ -413,7 +419,7 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
 
               {/* Row 3: Days + Weekday + Holiday Badges */}
               <div className="flex border-b border-slate-200 bg-white">
-                <div className="sticky left-0 z-20 w-56 shrink-0 border-r border-slate-200 bg-white px-4 py-2 text-[11px] font-semibold text-slate-500">
+                <div className="sticky left-0 z-20 w-[var(--gantt-left-col)] shrink-0 border-r border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-slate-500 sm:px-4">
                   {isEs ? 'Empleado' : '员工'}
                 </div>
                 <div className="flex">
@@ -439,7 +445,7 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
                           isToday && 'bg-blue-50',
                         )}
                       >
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[11px] text-slate-500">
                           {wkLabel}
                         </span>
                         <span
@@ -475,7 +481,7 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
                     aria-hidden="true"
                     className="pointer-events-none absolute top-0 bottom-0 z-10 w-0.5 bg-[#2563EB]"
                     style={{
-                      left: `${224 + todayIndex * DAY_COL_WIDTH + DAY_COL_WIDTH / 2}px`,
+                      left: `calc(var(--gantt-left-col) + ${todayIndex * DAY_COL_WIDTH + DAY_COL_WIDTH / 2}px)`,
                     }}
                   />
                 )}
@@ -486,7 +492,7 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
                     className="flex border-b border-slate-100 last:border-b-0 hover:bg-slate-50/40"
                   >
                     {/* Sticky Left Member Cell */}
-                    <div className="sticky left-0 z-20 flex w-56 shrink-0 items-center gap-2.5 border-r border-slate-200 bg-white px-4 py-2.5">
+                    <div className="sticky left-0 z-20 flex w-[var(--gantt-left-col)] shrink-0 items-center gap-2 border-r border-slate-200 bg-white px-3 py-2.5 sm:gap-2.5 sm:px-4">
                       <UserAvatar
                         id={member.employee_id}
                         avatarUrl={member.avatar_url}
@@ -494,15 +500,22 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
                         fullName={member.full_name}
                         size="sm"
                       />
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-semibold text-slate-900">
-                          {member.full_name}
-                        </div>
-                        <div className="truncate text-[11px] text-slate-500">
-                          {member.job_title ||
+                      <div className="min-w-0 flex-1">
+                        <TruncatedText
+                          as="div"
+                          text={member.full_name}
+                          className="text-xs font-semibold text-slate-900"
+                        />
+                        <TruncatedText
+                          as="div"
+                          text={
+                            member.job_title ||
                             member.department ||
-                            member.store_name}
-                        </div>
+                            member.store_name ||
+                            ''
+                          }
+                          className="text-[11px] text-slate-500"
+                        />
                       </div>
                     </div>
 
@@ -539,24 +552,29 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
                         const leftPx = startIdx * DAY_COL_WIDTH + 2
                         const widthPx =
                           (endIdx - startIdx + 1) * DAY_COL_WIDTH - 4
+                        const barSummary = `${getEntryLabel(entry.display_type)} (${entry.start_date} → ${entry.end_date}, ${entry.natural_days}d)`
 
                         return (
-                          <div
-                            key={entry.leave_id}
-                            title={`${getEntryLabel(entry.display_type)} (${entry.start_date} → ${entry.end_date}, ${entry.natural_days}d)`}
-                            style={{
-                              left: `${leftPx}px`,
-                              width: `${widthPx}px`,
-                            }}
-                            className={cn(
-                              'absolute top-2.5 z-10 flex h-7 items-center overflow-hidden rounded-md px-2 text-[11px] font-medium shadow-xs',
-                              getEntryBarStyle(entry),
-                            )}
-                          >
-                            <span className="truncate">
-                              {getEntryLabel(entry.display_type)}
-                            </span>
-                          </div>
+                          <Tooltip key={entry.leave_id}>
+                            <TooltipTrigger asChild>
+                              <div
+                                tabIndex={0}
+                                style={{
+                                  left: `${leftPx}px`,
+                                  width: `${widthPx}px`,
+                                }}
+                                className={cn(
+                                  'absolute top-2.5 z-10 flex h-7 items-center overflow-hidden rounded-md px-2 text-[11px] font-medium shadow-xs focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
+                                  getEntryBarStyle(entry),
+                                )}
+                              >
+                                <span className="truncate">
+                                  {getEntryLabel(entry.display_type)}
+                                </span>
+                              </div>
+                            </TooltipTrigger>
+                            <TooltipContent>{barSummary}</TooltipContent>
+                          </Tooltip>
                         )
                       })}
                     </div>

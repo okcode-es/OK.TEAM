@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useUnsavedChangesGuard } from '@/lib/unsavedChanges'
 import { Coffee, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiClient, extractApiError } from '@/api/client'
@@ -75,6 +76,36 @@ function ScopedBreakPolicyForm({
     useState<BreakTrackingMode>('manual_punch')
   const [minShiftMinutes, setMinShiftMinutes] = useState<number>(360)
   const [autoEndManualBreak, setAutoEndManualBreak] = useState<boolean>(true)
+  const [baselineSnapshot, setBaselineSnapshot] = useState<string | null>(null)
+
+  const currentSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        breakMode,
+        durationMinutes,
+        windows,
+        isPaid,
+        trackingMode,
+        minShiftMinutes,
+        autoEndManualBreak,
+      }),
+    [
+      breakMode,
+      durationMinutes,
+      windows,
+      isPaid,
+      trackingMode,
+      minShiftMinutes,
+      autoEndManualBreak,
+    ],
+  )
+
+  const isPolicyDirty =
+    loadStatus === 'ready' &&
+    !readOnly &&
+    baselineSnapshot !== null &&
+    currentSnapshot !== baselineSnapshot
+  useUnsavedChangesGuard(isPolicyDirty)
 
   const applyPolicyValues = useCallback(
     (
@@ -88,27 +119,39 @@ function ScopedBreakPolicyForm({
         auto_end_manual_break: boolean
       } | null,
     ) => {
-      if (!src) {
-        setBreakMode('fixed_duration')
-        setDurationMinutes(30)
-        setWindows([{ start: '14:00', end: '16:00' }])
-        setIsPaid(false)
-        setTrackingMode('manual_punch')
-        setMinShiftMinutes(360)
-        setAutoEndManualBreak(true)
-        return
-      }
-      setBreakMode(src.break_mode)
-      setDurationMinutes(src.duration_minutes ?? 30)
-      setWindows(
-        src.windows && src.windows.length > 0
+      const nextBreakMode: BreakMode = src ? src.break_mode : 'fixed_duration'
+      const nextDuration = src ? (src.duration_minutes ?? 30) : 30
+      const nextWindows =
+        src && src.windows && src.windows.length > 0
           ? src.windows
-          : [{ start: '14:00', end: '16:00' }],
+          : [{ start: '14:00', end: '16:00' }]
+      const nextIsPaid = src ? src.is_paid : false
+      const nextTrackingMode: BreakTrackingMode = src
+        ? src.tracking_mode
+        : 'manual_punch'
+      const nextMinShift = src
+        ? (src.min_shift_minutes_for_auto_deduct ?? 360)
+        : 360
+      const nextAutoEnd = src ? (src.auto_end_manual_break ?? true) : true
+
+      setBreakMode(nextBreakMode)
+      setDurationMinutes(nextDuration)
+      setWindows(nextWindows)
+      setIsPaid(nextIsPaid)
+      setTrackingMode(nextTrackingMode)
+      setMinShiftMinutes(nextMinShift)
+      setAutoEndManualBreak(nextAutoEnd)
+      setBaselineSnapshot(
+        JSON.stringify({
+          breakMode: nextBreakMode,
+          durationMinutes: nextDuration,
+          windows: nextWindows,
+          isPaid: nextIsPaid,
+          trackingMode: nextTrackingMode,
+          minShiftMinutes: nextMinShift,
+          autoEndManualBreak: nextAutoEnd,
+        }),
       )
-      setIsPaid(src.is_paid)
-      setTrackingMode(src.tracking_mode)
-      setMinShiftMinutes(src.min_shift_minutes_for_auto_deduct ?? 360)
-      setAutoEndManualBreak(src.auto_end_manual_break ?? true)
     },
     [],
   )

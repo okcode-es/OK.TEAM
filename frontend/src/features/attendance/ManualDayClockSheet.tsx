@@ -27,6 +27,10 @@ import {
 import { useClockState } from '@/features/clock/ClockStateContext'
 import { isImeComposing } from '@/lib/ime'
 import { toast } from '@/lib/toast'
+import {
+  useConfirmUnsavedNavigation,
+  useUnsavedChangesGuard,
+} from '@/lib/unsavedChanges'
 import { cn } from '@/lib/utils'
 
 interface ManualDayClockSheetProps {
@@ -82,6 +86,17 @@ export function ManualDayClockSheet({
   const [submitting, setSubmitting] = useState(false)
   const [submitAttempted, setSubmitAttempted] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
+  const confirmUnsavedNavigation = useConfirmUnsavedNavigation()
+
+  const isSheetDirty =
+    open &&
+    (note.trim() !== '' ||
+      breakStartTime !== '' ||
+      breakEndTime !== '' ||
+      clockOutTime !== '' ||
+      clockInTime !== '09:00' ||
+      workMode !== 'onsite')
+  useUnsavedChangesGuard(isSheetDirty)
 
   useEffect(() => {
     if (!open) return
@@ -265,9 +280,14 @@ export function ManualDayClockSheet({
         return
       }
       const approvalStatus = res.data.approval_status ?? 'pending'
-      onOpenChange(false)
       setSubmitAttempted(false)
+      setClockInTime('09:00')
+      setBreakStartTime('')
+      setBreakEndTime('')
+      setClockOutTime('')
+      setWorkMode('onsite')
       setNote('')
+      onOpenChange(false)
       toast.success(
         approvalStatus === 'pending'
           ? t('attendance.manualDay.submittedPendingToast')
@@ -286,11 +306,21 @@ export function ManualDayClockSheet({
     <Sheet
       open={open}
       onOpenChange={(next) => {
-        onOpenChange(next)
         if (!next) {
-          setSubmitAttempted(false)
-          setApiError(null)
+          confirmUnsavedNavigation(() => {
+            onOpenChange(false)
+            setSubmitAttempted(false)
+            setApiError(null)
+            setClockInTime('09:00')
+            setBreakStartTime('')
+            setBreakEndTime('')
+            setClockOutTime('')
+            setWorkMode('onsite')
+            setNote('')
+          })
+          return
         }
+        onOpenChange(next)
       }}
     >
       <SheetContent

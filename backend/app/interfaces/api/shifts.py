@@ -12,6 +12,8 @@ from pydantic import BaseModel, Field
 
 from app.application.scheduling import (
     ApprovedScheduleLeave,
+    BatchCreateShiftsUseCase,
+    BatchSkippedShift,
     CancelShiftUseCase,
     CreateShiftCommand,
     CreateShiftUseCase,
@@ -32,7 +34,14 @@ from app.domain.repositories import (
     ShiftRepository,
     StoreRepository,
 )
-from app.domain.scheduling import ScheduleAlert, ScheduleAlertCode, Shift, ShiftStatus
+from app.domain.scheduling import (
+    MAX_BATCH_SHIFT_ITEMS,
+    BatchShiftSkipReason,
+    ScheduleAlert,
+    ScheduleAlertCode,
+    Shift,
+    ShiftStatus,
+)
 from app.domain.security import AuthenticatedPrincipal
 from app.interfaces.api.deps import (
     CommitFn,
@@ -142,6 +151,26 @@ class PublishWeekResponse(BaseModel):
     shifts: list[ShiftResponse]
 
 
+class BatchCreateShiftsRequest(BaseModel):
+    items: list[CreateShiftRequest] = Field(min_length=1, max_length=MAX_BATCH_SHIFT_ITEMS)
+
+
+class BatchSkippedShiftResponse(BaseModel):
+    index: int
+    employee_id: UUID
+    start_at_utc: datetime
+    end_at_utc: datetime
+    reason_code: BatchShiftSkipReason
+    detail: str
+
+
+class BatchCreateShiftsResponse(BaseModel):
+    created_count: int
+    skipped_count: int
+    created: list[ShiftResponse]
+    skipped: list[BatchSkippedShiftResponse]
+
+
 def _to_shift_response(shift: Shift) -> ShiftResponse:
     return ShiftResponse(
         id=shift.id,
@@ -207,6 +236,17 @@ def _to_mutation_response(result: ShiftMutationResult) -> ShiftMutationResponse:
     )
 
 
+def _to_batch_skipped_response(item: BatchSkippedShift) -> BatchSkippedShiftResponse:
+    return BatchSkippedShiftResponse(
+        index=item.index,
+        employee_id=item.employee_id,
+        start_at_utc=item.start_at_utc,
+        end_at_utc=item.end_at_utc,
+        reason_code=item.reason_code,
+        detail=item.detail,
+    )
+
+
 @router.get(
     "/weekly",
     response_model=WeeklyScheduleResponse,
@@ -269,6 +309,50 @@ async def create_shift(
     )
     await commit()
     return _to_mutation_response(result)
+
+
+@router.post(
+    "/batch",
+    response_model=BatchCreateShiftsResponse,
+    status_code=status.HTTP_200_OK,
+    operation_id="batch_create_shifts",
+)
+async def batch_create_shifts(
+    body: BatchCreateShiftsRequest,
+    principal: Annotated[AuthenticatedPrincipal, Depends(get_current_principal)],
+    shift_repo: Annotated[ShiftRepository, Depends(get_shift_repository)],
+    leave_repo: Annotated[LeaveRepository, Depends(get_leave_repository)],
+    employee_repo: Annotated[EmployeeRepository, Depends(get_employee_repository)],
+    store_repo: Annotated[StoreRepository, Depends(get_store_repository)],
+    commit: Annotated[CommitFn, Depends(get_commit_fn)],
+    now_utc: Annotated[datetime, Depends(get_utc_now)],
+) -> BatchCreateShiftsResponse:
+    result = await BatchCreateShiftsUseCase(
+        shift_repo, leave_repo, employee_repo, store_repo
+    ).execute(
+        principal,
+        [
+            CreateShiftCommand(
+                employee_id=item.employee_id,
+                start_at_utc=item.start_at_utc,
+                end_at_utc=item.end_at_utc,
+                planned_break_minutes=item.planned_break_minutes,
+                status=item.status,
+                notes=item.notes,
+                store_id=item.store_id,
+            )
+            for item in body.items
+        ],
+        now_utc=now_utc,
+    )
+    if result.created:
+        await commit()
+    return BatchCreateShiftsResponse(
+        created_count=len(result.created),
+        skipped_count=len(result.skipped),
+        created=[_to_shift_response(s) for s in result.created],
+        skipped=[_to_batch_skipped_response(s) for s in result.skipped],
+    )
 
 
 @router.patch(
