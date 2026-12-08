@@ -838,7 +838,7 @@ class PublishWeeklyShiftsUseCase:
             if principal.role == UserRole.STORE_MANAGER:
                 try:
                     _require_shift_employee_scope(principal, emp, store_id)
-                except Exception:
+                except ForbiddenScopeError:
                     continue
             scoped_drafts.append(shift)
             if emp.employment_status in (EmploymentStatus.LEGAL_HOLD, EmploymentStatus.ANONYMIZED):

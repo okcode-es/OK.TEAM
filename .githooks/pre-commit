@@ -1,0 +1,46 @@
+#!/usr/bin/env sh
+# okTeam fast pre-commit hook (installed via scripts/install-git-hooks.ps1)
+set -e
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+STAGED="$(git diff --cached --name-only --diff-filter=ACMR)"
+[ -z "$STAGED" ] && exit 0
+
+# 1. Block accidental .env or private key commits
+if echo "$STAGED" | grep -Eq '(^|/)\.env($|\.)|\.(pem|key|p12|pfx)$'; then
+  echo "BLOCKED: Sensitive environment or private key file staged for commit!" >&2
+  echo "$STAGED" | grep -E '(^|/)\.env($|\.)|\.(pem|key|p12|pfx)$' >&2
+  exit 1
+fi
+
+# Resolve Python
+if [ -x "$REPO_ROOT/backend/.venv/Scripts/python.exe" ]; then
+  PY="$REPO_ROOT/backend/.venv/Scripts/python.exe"
+elif [ -x "$REPO_ROOT/backend/.venv/bin/python" ]; then
+  PY="$REPO_ROOT/backend/.venv/bin/python"
+else
+  PY="$(command -v python3 || command -v python)"
+fi
+
+# 2. Docs-as-Code state, memory cap, Alembic head sync & reference check
+if echo "$STAGED" | grep -Eq '^(\.ai/|AGENTS\.md$|GEMINI\.md$|\.github/|backend/alembic/)'; then
+  "$PY" scripts/check_docs_as_code.py --quiet
+fi
+
+# 3. Fast backend checks if backend/ or scripts/ changed
+if echo "$STAGED" | grep -Eq '^(backend|scripts)/'; then
+  "$PY" scripts/check_domain_purity.py >/dev/null
+  if command -v uv >/dev/null 2>&1; then
+    (cd backend && uv run ruff check .)
+  elif [ -x "$HOME/.local/bin/uv.exe" ]; then
+    (cd backend && "$HOME/.local/bin/uv.exe" run ruff check .)
+  fi
+fi
+
+# 4. Fast frontend checks if frontend/ changed
+if echo "$STAGED" | grep -Eq '^frontend/'; then
+  "$PY" scripts/check_i18n_parity.py >/dev/null
+  (cd frontend && npm run lint --silent)
+fi

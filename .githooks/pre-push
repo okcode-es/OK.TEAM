@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# okTeam pre-push hook: enforces full zero-token quality gate before pushing to remote
+set -e
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+if [ -x "$REPO_ROOT/backend/.venv/Scripts/python.exe" ]; then
+  PY="$REPO_ROOT/backend/.venv/Scripts/python.exe"
+elif [ -x "$REPO_ROOT/backend/.venv/bin/python" ]; then
+  PY="$REPO_ROOT/backend/.venv/bin/python"
+else
+  PY="$(command -v python3 || command -v python)"
+fi
+
+"$PY" scripts/quality_gate.py --scope all --quiet

@@ -346,7 +346,8 @@ class ClockAttendanceUseCase:
         now = datetime.now(UTC)
         if previous and (wait := previous.retry_after(now)):
             raise KioskPinThrottledError(wait)
-        assert employee.kiosk_pin_hash is not None
+        if employee.kiosk_pin_hash is None:
+            raise ForbiddenScopeError("Invalid or missing kiosk PIN")
         if verify_kiosk_pin(pin, employee.kiosk_pin_hash):
             if previous:
                 await self._employee_repo.clear_kiosk_pin_failures(*key)

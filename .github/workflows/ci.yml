@@ -1,0 +1,114 @@
+name: okTeam Quality Gate CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-gate:
+    name: Backend Gate & Postgres Migrations
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: okteam_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --frozen --dev
+
+      - name: Run zero-token backend quality gate
+        run: python scripts/quality_gate.py --scope backend
+
+      - name: Run Agent Evals mutation self-tests (Arch & Docs-as-Code)
+        run: python scripts/run_agent_evals.py --category architecture --category governance --quiet
+
+      - name: Backend dependency vulnerability audit
+        working-directory: backend
+        continue-on-error: true
+        run: uvx pip-audit --progress-spinner off
+
+      - name: Verify Alembic upgrade -> downgrade -> upgrade on Postgres 16
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:ci_test_password@localhost:5432/okteam_ci
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+
+  frontend-gate:
+    name: Frontend Gate & Production Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run zero-token frontend quality gate
+        run: python3 scripts/quality_gate.py --scope frontend
+
+      - name: Production build check
+        working-directory: frontend
+        run: npm run build
+
+      - name: Install Playwright Chromium & run 5-flow E2E regression suite
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - name: Frontend production dependency audit
+        working-directory: frontend
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+
+  secret-scan:
+    name: Secret Scan (TruffleHog)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan for leaked secrets
+        uses: trufflesecurity/trufflehog@main
+        with:
+          extra_args: --only-verified

@@ -23,7 +23,7 @@ class DevTokenRequest(BaseModel):
 
 class DevTokenResponse(BaseModel):
     access_token: str
-    token_type: str = "bearer"
+    token_type: str = "bearer"  # noqa: S105 (OAuth2 token scheme name, not a secret)
     user_id: UUID
     email: str
 

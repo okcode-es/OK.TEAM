@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'src/api/generated'] },
+  { ignores: ['dist', 'src/api/generated', 'playwright-report', 'test-results'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
@@ -23,6 +23,39 @@ export default tseslint.config(
         'warn',
         { allowConstantExport: true },
       ],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@supabase/supabase-js',
+              message:
+                'ADR-004: Only src/lib/supabase.ts may import @supabase/supabase-js (Auth JWT only; never query business tables or Storage directly).',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.property.name='from'][callee.object.name=/supabase/i]",
+          message:
+            'ADR-004: Direct Supabase table queries from frontend are strictly forbidden. Route all data access through FastAPI.',
+        },
+        {
+          selector:
+            "MemberExpression[property.name='storage'][object.name=/supabase/i]",
+          message:
+            'ADR-004: Direct Supabase Storage access from frontend is strictly forbidden. Use FastAPI <= 60s signed URLs.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/lib/supabase.ts'],
+    rules: {
+      'no-restricted-imports': 'off',
     },
   },
   {

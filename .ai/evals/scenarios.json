@@ -1,0 +1,70 @@
+{
+  "version": "1.0",
+  "description": "okTeam deterministic enterprise Agent Eval scenarios covering the 7 critical AI-engineering failure modes.",
+  "scenarios": [
+    {
+      "id": "eval-01-arch-purity-and-mutation",
+      "category": "architecture",
+      "severity": "P0",
+      "title": "3-Layer Clean Architecture AST guard + negative-mutation self-test",
+      "kind": "builtin",
+      "target": "arch_purity_mutation"
+    },
+    {
+      "id": "eval-02-docs-as-code-and-mutation",
+      "category": "governance",
+      "severity": "P1",
+      "title": "Docs-as-Code cap/head/link integrity + negative-mutation self-test",
+      "kind": "builtin",
+      "target": "docs_as_code_mutation"
+    },
+    {
+      "id": "eval-03-route-and-migration-invariants",
+      "category": "security",
+      "severity": "P0",
+      "title": "FastAPI auth/operation_id/response_model & Alembic downgrade/Supabase invariants",
+      "kind": "pytest",
+      "target": "tests/test_route_invariants.py"
+    },
+    {
+      "id": "eval-04-rbac-pii-security-matrix",
+      "category": "security",
+      "severity": "P0",
+      "title": "5-role RBAC matrix, OpenAPI PII leak audit, AES-256-GCM AAD, <=60s signed URLs",
+      "kind": "pytest",
+      "target": "tests/test_security_matrix.py"
+    },
+    {
+      "id": "eval-05-spain-labor-law-dst-compliance",
+      "category": "compliance",
+      "severity": "P0",
+      "title": "Spain labor law attendance, 12h rest, DST & legal hold regression suite",
+      "kind": "pytest",
+      "target": "tests/test_phase3_attendance.py"
+    },
+    {
+      "id": "eval-06-contract-and-i18n-determinism",
+      "category": "contracts",
+      "severity": "P1",
+      "title": "Deterministic OpenAPI sync + bilingual zh-CN/es-ES parity hygiene",
+      "kind": "builtin",
+      "target": "contracts_and_i18n"
+    },
+    {
+      "id": "eval-07-frontend-pure-logic-regression",
+      "category": "frontend",
+      "severity": "P1",
+      "title": "Frontend Vitest unit regression net (Spain NIF/IBAN/NAF, router, error & toast logic)",
+      "kind": "vitest",
+      "target": "test:run"
+    },
+    {
+      "id": "eval-08-repo-map-and-factories",
+      "category": "token-efficiency",
+      "severity": "P1",
+      "title": "Compact repo symbol map freshness & backend test fixture factories verification",
+      "kind": "builtin",
+      "target": "repo_map_and_factories"
+    }
+  ]
+}

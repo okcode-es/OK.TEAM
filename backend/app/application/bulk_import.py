@@ -164,11 +164,10 @@ class BulkImportEmployeesUseCase:
                 for i in range(len(norm_headers))
             }
             validated, row_errors = validate_import_row(row_number=row_idx, raw_map=raw_map)
-            if row_errors:
+            if row_errors or validated is None:
                 error_row_numbers.add(row_idx)
                 all_errors.extend(row_errors)
                 continue
-            assert validated is not None
 
             row_failed = False
             if validated.store_code not in store_by_code:

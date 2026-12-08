@@ -21,8 +21,8 @@ from app.domain.documents import (
     validate_signed_url_ttl,
 )
 
-_TOKEN_DOMAIN = "okteam-local-doc-v1"
-_AVATAR_TOKEN_DOMAIN = "okteam-local-avatar-v1"
+_TOKEN_DOMAIN = "okteam-local-doc-v1"  # noqa: S105 (HMAC domain separator, not a secret)
+_AVATAR_TOKEN_DOMAIN = "okteam-local-avatar-v1"  # noqa: S105 (HMAC domain separator, not a secret)
 _MIN_SIGNING_SECRET_BYTES = 32
 _BUCKET_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9._-]+$")
 _UUID_SEG = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"

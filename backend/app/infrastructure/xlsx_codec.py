@@ -192,7 +192,7 @@ def parse_xlsx(
 
             shared_strings: list[str] = []
             if "xl/sharedStrings.xml" in xml_cache:
-                ss_root = ET.fromstring(xml_cache["xl/sharedStrings.xml"])
+                ss_root = ET.fromstring(xml_cache["xl/sharedStrings.xml"])  # noqa: S314 (pre-validated by expat DTD/ENTITY guard)
                 for si in ss_root.findall(f"{{{_NS_MAIN}}}si"):
                     texts = [t.text or "" for t in si.iter(f"{{{_NS_MAIN}}}t")]
                     shared_strings.append("".join(texts))
@@ -205,7 +205,7 @@ def parse_xlsx(
             if not sheet_candidates:
                 raise ValidationDomainError("XLSX workbook contains no worksheets")
 
-            sheet_root = ET.fromstring(xml_cache[sheet_candidates[0]])
+            sheet_root = ET.fromstring(xml_cache[sheet_candidates[0]])  # noqa: S314 (pre-validated by expat DTD/ENTITY guard)
             sheet_data = sheet_root.find(f"{{{_NS_MAIN}}}sheetData")
             if sheet_data is None:
                 raise ValidationDomainError("XLSX worksheet is empty")

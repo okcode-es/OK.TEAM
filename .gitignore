@@ -14,6 +14,8 @@ build/
 node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/playwright-report/
+frontend/test-results/
 *.tsbuildinfo
 
 # Environment & Secrets
@@ -28,6 +30,9 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# Local Agent Quality Telemetry (append-only, never committed)
+.ai/evals/.telemetry.jsonl
 
 # Marketing, Promo & Media Production Projects (keep GitHub code-only)
 marketing/

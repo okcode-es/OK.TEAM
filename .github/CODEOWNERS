@@ -1,0 +1,37 @@
+# okTeam CODEOWNERS — Risk-Based Governance Routing
+# Ensures high-risk security, schema, compliance, and CI changes require explicit owner sign-off.
+
+# Default repository owner
+* @okcode-es
+
+# High-Risk: Database migrations & schema evolution
+/backend/alembic/ @okcode-es
+/backend/app/infrastructure/models.py @okcode-es
+
+# High-Risk: RBAC, JWT auth, PII encryption, private storage signed URLs
+/backend/app/domain/security.py @okcode-es
+/backend/app/infrastructure/pii_crypto.py @okcode-es
+/backend/app/infrastructure/supabase_jwt.py @okcode-es
+/backend/app/infrastructure/document_storage.py @okcode-es
+/backend/app/interfaces/api/deps.py @okcode-es
+/backend/tests/test_route_invariants.py @okcode-es
+/backend/tests/test_security_matrix.py @okcode-es
+
+# High-Risk: Spain Labor Law core domain rules
+/backend/app/domain/attendance.py @okcode-es
+/backend/app/domain/leaves.py @okcode-es
+/backend/app/domain/payroll.py @okcode-es
+
+# API Contract & Frontend Supabase boundary
+/contracts/openapi.json @okcode-es
+/frontend/src/lib/supabase.ts @okcode-es
+/frontend/eslint.config.js @okcode-es
+
+# AI Governance, Quality Gates, Hooks & CI Pipelines
+/AGENTS.md @okcode-es
+/GEMINI.md @okcode-es
+/.ai/rules/ @okcode-es
+/.ai/evals/ @okcode-es
+/.github/ @okcode-es
+/.githooks/ @okcode-es
+/scripts/ @okcode-es
