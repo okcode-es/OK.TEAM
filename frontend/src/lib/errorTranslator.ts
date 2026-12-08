@@ -1,6 +1,24 @@
 import i18n from '@/i18n'
 
+const CODE_ALIASES: Record<string, string> = {
+  invalid_credentials: 'AUTH_INVALID_CREDENTIALS',
+  email_not_confirmed: 'AUTH_EMAIL_NOT_CONFIRMED',
+  user_banned: 'AUTH_USER_BANNED',
+  over_request_rate_limit: 'AUTH_RATE_LIMITED',
+  too_many_requests: 'AUTH_RATE_LIMITED',
+  email_address_invalid: 'AUTH_INVALID_EMAIL',
+  request_timeout: 'NETWORK_ERROR',
+  session_expired: 'AUTH_INVALID_TOKEN',
+  bad_jwt: 'AUTH_INVALID_TOKEN',
+  no_authorization: 'AUTH_INVALID_TOKEN',
+}
+
 const DETAIL_PATTERNS: Array<[RegExp, string]> = [
+  [/invalid login credentials|invalid credentials/i, 'AUTH_INVALID_CREDENTIALS'],
+  [/email not confirmed/i, 'AUTH_EMAIL_NOT_CONFIRMED'],
+  [/user is banned/i, 'AUTH_USER_BANNED'],
+  [/too many requests|rate limit/i, 'AUTH_RATE_LIMITED'],
+  [/invalid email|unable to validate email/i, 'AUTH_INVALID_EMAIL'],
   [/cannot clock_in while shift is already open|shift is already open/i, 'ATTENDANCE_SHIFT_ALREADY_OPEN'],
   [/without an open shift|no open shift/i, 'ATTENDANCE_NO_OPEN_SHIFT'],
   [/break is already open/i, 'ATTENDANCE_BREAK_ALREADY_OPEN'],
@@ -37,11 +55,33 @@ const DETAIL_PATTERNS: Array<[RegExp, string]> = [
   [/internal server error/i, 'INTERNAL_ERROR'],
 ]
 
-function translateCode(code: string): string | null {
-  const key = `errors.${code}`
-  if (i18n.exists(key)) {
-    return i18n.t(key)
+export class TranslatedApiError extends Error {
+  readonly i18nKey?: string
+
+  constructor(message: string, i18nKey?: string) {
+    super(message)
+    this.name = 'TranslatedApiError'
+    this.i18nKey = i18nKey
   }
+}
+
+function resolveCodeKey(code: string): string | null {
+  const normalized = code.trim()
+  if (!normalized) return null
+
+  const directKey = `errors.${normalized}`
+  if (i18n.exists(directKey)) {
+    return directKey
+  }
+
+  const alias = CODE_ALIASES[normalized.toLowerCase()]
+  if (alias) {
+    const aliasKey = `errors.${alias}`
+    if (i18n.exists(aliasKey)) {
+      return aliasKey
+    }
+  }
+
   return null
 }
 
@@ -51,11 +91,15 @@ function classifyHttpStatus(status: number): string {
   if (status === 404) return 'HTTP_404'
   if (status === 405) return 'HTTP_405'
   if (status === 422) return 'HTTP_422'
+  if (status === 429) return 'HTTP_429'
   return 'HTTP_ERROR'
 }
 
 function isNetworkError(error: unknown): boolean {
   if (error instanceof TypeError) {
+    return true
+  }
+  if (error instanceof Error && error.name === 'AuthRetryableFetchError') {
     return true
   }
   const msg =
@@ -83,8 +127,10 @@ function extractRawDetail(error: unknown): string {
   return ''
 }
 
-export function translateApiError(error: unknown, fallback?: string): string {
-  const genericFallback = fallback || i18n.t('errors.GENERIC')
+export function resolveApiErrorKey(error: unknown): string | null {
+  if (error instanceof TranslatedApiError) {
+    return error.i18nKey && i18n.exists(error.i18nKey) ? error.i18nKey : null
+  }
 
   if (error && typeof error === 'object') {
     const obj = error as {
@@ -94,51 +140,90 @@ export function translateApiError(error: unknown, fallback?: string): string {
     }
 
     if (typeof obj.error_code === 'string' && obj.error_code.trim()) {
-      const translated = translateCode(obj.error_code.trim())
-      if (translated) return translated
+      const key = resolveCodeKey(obj.error_code)
+      if (key) return key
     }
 
     if (typeof obj.code === 'string' && obj.code.trim()) {
-      const translated = translateCode(obj.code.trim())
-      if (translated) return translated
+      const key = resolveCodeKey(obj.code)
+      if (key) return key
     }
 
     if (isNetworkError(error)) {
-      return i18n.t('errors.NETWORK_ERROR')
+      return 'errors.NETWORK_ERROR'
     }
 
     const detail = extractRawDetail(error)
     if (detail) {
       for (const [pattern, code] of DETAIL_PATTERNS) {
         if (pattern.test(detail)) {
-          const translated = translateCode(code)
-          if (translated) return translated
+          const key = resolveCodeKey(code)
+          if (key) return key
         }
       }
     }
 
     if (typeof obj.status === 'number' && obj.status >= 400) {
       const httpCode = classifyHttpStatus(obj.status)
-      const translated = translateCode(httpCode)
-      if (translated) return translated
+      const key = resolveCodeKey(httpCode)
+      if (key) return key
     }
   } else {
     if (isNetworkError(error)) {
-      return i18n.t('errors.NETWORK_ERROR')
+      return 'errors.NETWORK_ERROR'
     }
     const detail = extractRawDetail(error)
     if (detail) {
       for (const [pattern, code] of DETAIL_PATTERNS) {
         if (pattern.test(detail)) {
-          const translated = translateCode(code)
-          if (translated) return translated
+          const key = resolveCodeKey(code)
+          if (key) return key
         }
       }
     }
   }
 
+  return null
+}
+
+export function createTranslatedApiError(
+  error: unknown,
+  fallbackKey = 'errors.GENERIC',
+): TranslatedApiError {
+  if (error instanceof TranslatedApiError) {
+    return error
+  }
+
+  const key = resolveApiErrorKey(error)
+  if (key) {
+    return new TranslatedApiError(i18n.t(key), key)
+  }
+
   console.warn('[API Error]', error)
-  return genericFallback
+  const resolvedFallbackKey = i18n.exists(fallbackKey)
+    ? fallbackKey
+    : 'errors.GENERIC'
+  return new TranslatedApiError(
+    i18n.t(resolvedFallbackKey),
+    resolvedFallbackKey,
+  )
+}
+
+export function translateApiError(error: unknown, fallback?: string): string {
+  if (error instanceof TranslatedApiError) {
+    if (error.i18nKey && i18n.exists(error.i18nKey)) {
+      return i18n.t(error.i18nKey)
+    }
+    return error.message
+  }
+
+  const key = resolveApiErrorKey(error)
+  if (key) {
+    return i18n.t(key)
+  }
+
+  console.warn('[API Error]', error)
+  return fallback || i18n.t('errors.GENERIC')
 }
 
 export async function extractFetchError(

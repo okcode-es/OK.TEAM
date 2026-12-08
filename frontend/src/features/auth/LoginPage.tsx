@@ -5,6 +5,10 @@ import { InlineNotice } from '@/components/ui/inline-notice'
 import { useAuth } from '@/features/auth/AuthContext'
 import { LoginFluidBackdrop } from '@/features/auth/LoginFluidBackdrop'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n'
+import {
+  createTranslatedApiError,
+  TranslatedApiError,
+} from '@/lib/errorTranslator'
 import { getSupabaseAuth } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
@@ -88,9 +92,17 @@ export function LoginPage() {
   const [devOpen, setDevOpen] = useState(false)
   const [devEmail, setDevEmail] = useState('owner@dragon.es')
   const [submitting, setSubmitting] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [loginError, setLoginError] = useState<{
+    i18nKey?: string
+    message?: string
+  } | null>(null)
 
   const activeLocale = (i18n.language as SupportedLocale) || 'zh-CN'
+  const errorMessage = loginError
+    ? loginError.i18nKey && i18n.exists(loginError.i18nKey)
+      ? t(loginError.i18nKey)
+      : (loginError.message ?? t('auth.errorGeneric'))
+    : null
 
   useEffect(() => {
     if (!devOpen) return
@@ -106,10 +118,10 @@ export function LoginPage() {
   const handleSupabaseSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (submitting) return
-    setErrorMessage(null)
+    setLoginError(null)
 
     if (!hasSupabase) {
-      setErrorMessage(t('auth.supabaseNotConfigured'))
+      setLoginError({ i18nKey: 'auth.supabaseNotConfigured' })
       return
     }
 
@@ -117,9 +129,14 @@ export function LoginPage() {
     try {
       await signInWithSupabase(email, password)
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : t('auth.errorGeneric'),
-      )
+      const translated =
+        err instanceof TranslatedApiError
+          ? err
+          : createTranslatedApiError(err, 'auth.errorGeneric')
+      setLoginError({
+        i18nKey: translated.i18nKey,
+        message: translated.message,
+      })
     } finally {
       setSubmitting(false)
     }
@@ -127,14 +144,19 @@ export function LoginPage() {
 
   const handleDevSubmit = async (targetEmail: string) => {
     if (submitting) return
-    setErrorMessage(null)
+    setLoginError(null)
     setSubmitting(true)
     try {
       await signInWithDevEmail(targetEmail)
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : t('auth.errorGeneric'),
-      )
+      const translated =
+        err instanceof TranslatedApiError
+          ? err
+          : createTranslatedApiError(err, 'auth.errorGeneric')
+      setLoginError({
+        i18nKey: translated.i18nKey,
+        message: translated.message,
+      })
     } finally {
       setSubmitting(false)
     }

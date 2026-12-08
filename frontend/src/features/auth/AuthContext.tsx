@@ -10,14 +10,17 @@ import {
 } from 'react'
 import {
   apiClient,
-  extractApiError,
-  extractFetchError,
   getApiBaseUrl,
   setActiveTenantHeader,
   setDevAccessToken,
 } from '@/api/client'
 import type { AuthMeResponse, TenantMembershipSummary } from '@/api/types'
 import { clearKioskLock } from '@/features/attendance/kioskLock'
+import i18n from '@/i18n'
+import {
+  createTranslatedApiError,
+  TranslatedApiError,
+} from '@/lib/errorTranslator'
 import { getSupabaseAuth } from '@/lib/supabase'
 
 const STORAGE_DEV_TOKEN = 'okteam.dev_token'
@@ -82,7 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setProfile(null)
           setHasToken(false)
           setActiveTenantHeader(null)
-          throw new Error(extractApiError(error, 'Failed to load profile'))
+          throw createTranslatedApiError(error, 'auth.errorGeneric')
         }
 
         setProfile(data)
@@ -121,7 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null)
         setHasToken(false)
         setActiveTenantHeader(null)
-        throw err
+        throw createTranslatedApiError(err, 'auth.errorGeneric')
       }
     },
     [selectTenant],
@@ -173,15 +176,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string) => {
       const auth = getSupabaseAuth()
       if (!auth) {
-        throw new Error('Supabase Auth is not configured')
+        throw new TranslatedApiError(
+          i18n.t('auth.supabaseNotConfigured'),
+          'auth.supabaseNotConfigured',
+        )
       }
       setDevAccessToken(null)
       sessionStorage.removeItem(STORAGE_DEV_TOKEN)
-      const { error } = await auth.signInWithPassword({ email, password })
-      if (error) {
-        throw new Error(error.message)
+      try {
+        const { error } = await auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
+        if (error) {
+          throw createTranslatedApiError(error, 'auth.errorGeneric')
+        }
+        await refreshProfile()
+      } catch (err) {
+        throw createTranslatedApiError(err, 'auth.errorGeneric')
       }
-      await refreshProfile()
     },
     [refreshProfile],
   )
@@ -192,17 +205,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const response = await fetch(`${getApiBaseUrl()}/api/v1/dev/token`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email }),
+          body: JSON.stringify({ email: email.trim() }),
         })
         if (!response.ok) {
-          throw new Error(await extractFetchError(response))
+          const payload = (await response.json().catch(() => null)) as Record<
+            string,
+            unknown
+          > | null
+          throw createTranslatedApiError(
+            payload && typeof payload === 'object'
+              ? { status: response.status, ...payload }
+              : { status: response.status },
+            'auth.errorGeneric',
+          )
         }
         const payload = (await response.json()) as { access_token: string }
         sessionStorage.setItem(STORAGE_DEV_TOKEN, payload.access_token)
         setDevAccessToken(payload.access_token)
         await refreshProfile()
       } catch (err) {
-        throw new Error(extractApiError(err))
+        throw createTranslatedApiError(err, 'auth.errorGeneric')
       }
     },
     [refreshProfile],

@@ -1,4 +1,17 @@
-# okTeam handoff — Free HR Pilot Live, Batch Scheduling & UI/UX Craft Sprint
+# okTeam handoff — Localized Auth Errors, Free HR Pilot Live & Batch Scheduling
+
+## Localized Login & Supabase Auth Error Handling (2026-12-08)
+
+- **Root Cause**: `AuthContext.tsx` threw raw `new Error(error.message)` directly from `supabase.auth.signInWithPassword(...)`, causing Supabase GoTrue's English `"Invalid login credentials"` (and other raw auth/network errors) to render verbatim in `LoginPage.tsx`.
+- **Changes**:
+  - `frontend/src/lib/errorTranslator.ts`: added `TranslatedApiError` (carrying `i18nKey` to prevent double-translation), `resolveApiErrorKey`, `createTranslatedApiError`, Supabase Auth `CODE_ALIASES` (`invalid_credentials`, `email_not_confirmed`, `user_banned`, `over_request_rate_limit`, `too_many_requests`, `email_address_invalid`, `request_timeout`, `session_expired`, `bad_jwt`, `no_authorization`), matching `DETAIL_PATTERNS`, `AuthRetryableFetchError` network detection, and `HTTP_429` status mapping.
+  - `frontend/src/features/auth/AuthContext.tsx`: routed `signInWithSupabase`, `signInWithDevEmail`, and `refreshProfile` errors through `createTranslatedApiError(..., 'auth.errorGeneric')`, trimmed submitted emails (`email.trim()`), replaced raw English `'Failed to load profile'` / `'Supabase Auth is not configured'` fallbacks, and fixed the Dev Login error double-translation bug.
+  - `frontend/src/features/auth/LoginPage.tsx`: stored structured `{ i18nKey, message }` error state and rendered via `t(i18nKey)` so switching `中文` ↔ `ES` updates an active error alert immediately.
+  - `frontend/src/i18n/locales/zh-CN.json` & `es-ES.json`: added 6 bilingual error keys (`AUTH_INVALID_CREDENTIALS`, `AUTH_EMAIL_NOT_CONFIRMED`, `AUTH_USER_BANNED`, `AUTH_RATE_LIMITED`, `AUTH_INVALID_EMAIL`, `HTTP_429`; total `1209/1209` keys in parity), preserving non-enumerating credential messaging.
+- **Verification**:
+  - i18n parity `1209/1209`, `.\scripts\quality-gate.ps1 -Scope frontend` (`tsc --noEmit` + `eslint` 0 errors / 0 warnings), `npm run build` passed.
+  - Rebuilt local frontend container via `docker compose up -d --build --no-deps frontend` and verified in Chrome DevTools (`http://localhost:5173`): `invalid_credentials`, legacy `Invalid login credentials` (no `error_code`), `email_not_confirmed`, `over_request_rate_limit`, and network errors all render in Chinese/Spanish with live `中文` ↔ `ES` switching and `overflowX: 0`.
+  - **Deployment**: Committed and pushed to `main` to trigger Cloudflare Pages auto-deploy (`https://ok-team.pages.dev`).
 
 ## Free HR Pilot Deployment Live (2026-12-07, ADR-021)
 
