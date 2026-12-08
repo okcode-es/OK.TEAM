@@ -39,6 +39,8 @@ import { cn } from '@/lib/utils'
 
 interface TeamCalendarGanttProps {
   stores: StoreResponse[]
+  refreshKey?: number
+  onSelectLeaveId?: (leaveId: string) => void
 }
 
 const DAY_COL_WIDTH = 34
@@ -93,7 +95,11 @@ function getEntryBarStyle(entry: TeamCalendarEntryResponse): string {
   return 'bg-sky-600/90 text-white'
 }
 
-export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
+export function TeamCalendarGantt({
+  stores,
+  refreshKey = 0,
+  onSelectLeaveId,
+}: TeamCalendarGanttProps) {
   const { t, i18n } = useTranslation()
   const locale = i18n.language || 'zh-CN'
   const isEs = locale.startsWith('es')
@@ -147,7 +153,7 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
 
   useEffect(() => {
     void loadCalendar()
-  }, [loadCalendar])
+  }, [loadCalendar, refreshKey])
 
   const days = useMemo(() => enumerateDays(fromDate, toDate), [fromDate, toDate])
 
@@ -554,24 +560,49 @@ export function TeamCalendarGantt({ stores }: TeamCalendarGanttProps) {
                           (endIdx - startIdx + 1) * DAY_COL_WIDTH - 4
                         const barSummary = `${getEntryLabel(entry.display_type)} (${entry.start_date} → ${entry.end_date}, ${entry.natural_days}d)`
 
+                        const canOpenLeave =
+                          Boolean(onSelectLeaveId) &&
+                          entry.display_type !== 'absence_redacted'
+
                         return (
                           <Tooltip key={entry.leave_id}>
                             <TooltipTrigger asChild>
-                              <div
-                                tabIndex={0}
-                                style={{
-                                  left: `${leftPx}px`,
-                                  width: `${widthPx}px`,
-                                }}
-                                className={cn(
-                                  'absolute top-2.5 z-10 flex h-7 items-center overflow-hidden rounded-md px-2 text-[11px] font-medium shadow-xs focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
-                                  getEntryBarStyle(entry),
-                                )}
-                              >
-                                <span className="truncate">
-                                  {getEntryLabel(entry.display_type)}
-                                </span>
-                              </div>
+                              {canOpenLeave ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onSelectLeaveId?.(entry.leave_id)
+                                  }
+                                  style={{
+                                    left: `${leftPx}px`,
+                                    width: `${widthPx}px`,
+                                  }}
+                                  className={cn(
+                                    'absolute top-2.5 z-10 flex h-7 cursor-pointer items-center overflow-hidden rounded-md px-2 text-left text-[11px] font-medium shadow-xs transition-[filter] hover:brightness-95 focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
+                                    getEntryBarStyle(entry),
+                                  )}
+                                >
+                                  <span className="truncate">
+                                    {getEntryLabel(entry.display_type)}
+                                  </span>
+                                </button>
+                              ) : (
+                                <div
+                                  tabIndex={0}
+                                  style={{
+                                    left: `${leftPx}px`,
+                                    width: `${widthPx}px`,
+                                  }}
+                                  className={cn(
+                                    'absolute top-2.5 z-10 flex h-7 items-center overflow-hidden rounded-md px-2 text-[11px] font-medium shadow-xs focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
+                                    getEntryBarStyle(entry),
+                                  )}
+                                >
+                                  <span className="truncate">
+                                    {getEntryLabel(entry.display_type)}
+                                  </span>
+                                </div>
+                              )}
                             </TooltipTrigger>
                             <TooltipContent>{barSummary}</TooltipContent>
                           </Tooltip>

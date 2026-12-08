@@ -95,6 +95,7 @@ class LeaveRequestResponse(BaseModel):
     retention_until: datetime
     created_at: datetime
     updated_at: datetime
+    auto_cancelled_shifts_count: int = 0
 
 
 class LeaveListResponse(BaseModel):
@@ -170,7 +171,11 @@ class TeamCalendarResponse(BaseModel):
     members: list[TeamCalendarMemberResponse]
 
 
-def _to_leave_response(lv: LeaveRequest) -> LeaveRequestResponse:
+def _to_leave_response(
+    lv: LeaveRequest,
+    *,
+    auto_cancelled_shifts_count: int = 0,
+) -> LeaveRequestResponse:
     return LeaveRequestResponse(
         id=lv.id,
         tenant_id=lv.tenant_id,
@@ -198,6 +203,7 @@ def _to_leave_response(lv: LeaveRequest) -> LeaveRequestResponse:
         retention_until=lv.retention_until,
         created_at=lv.created_at,
         updated_at=lv.updated_at,
+        auto_cancelled_shifts_count=auto_cancelled_shifts_count,
     )
 
 
@@ -585,7 +591,7 @@ async def direct_assign_leave(
     commit: Annotated[CommitFn, Depends(get_commit_fn)],
     now_utc: Annotated[datetime, Depends(get_utc_now)],
 ) -> LeaveRequestResponse:
-    created = await DirectAssignLeaveUseCase(
+    result = await DirectAssignLeaveUseCase(
         leave_repo,
         employee_repo,
         payroll_repo=payroll_repo,
@@ -604,7 +610,10 @@ async def direct_assign_leave(
         now_utc=now_utc,
     )
     await commit()
-    return _to_leave_response(created)
+    return _to_leave_response(
+        result.leave,
+        auto_cancelled_shifts_count=result.cancelled_shifts_count,
+    )
 
 
 @router.post(
@@ -669,7 +678,7 @@ async def review_leave_request(
     commit: Annotated[CommitFn, Depends(get_commit_fn)],
     now_utc: Annotated[datetime, Depends(get_utc_now)],
 ) -> LeaveRequestResponse:
-    reviewed = await ReviewLeaveRequestUseCase(
+    result = await ReviewLeaveRequestUseCase(
         leave_repo,
         employee_repo,
         shift_repo,
@@ -686,7 +695,10 @@ async def review_leave_request(
         now_utc=now_utc,
     )
     await commit()
-    return _to_leave_response(reviewed)
+    return _to_leave_response(
+        result.leave,
+        auto_cancelled_shifts_count=result.cancelled_shifts_count,
+    )
 
 
 @router.post(

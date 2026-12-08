@@ -10696,6 +10696,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "auto_cancelled_shifts_count": {
+            "type": "integer",
+            "title": "Auto Cancelled Shifts Count",
+            "default": 0
           }
         },
         "type": "object",

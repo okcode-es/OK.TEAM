@@ -99,6 +99,7 @@
     "subtitle": "按西班牙工作中心（Centro de Trabajo）管理各门店 IANA 时区，防夏令时工时错算。",
     "searchPlaceholder": "按门店名称、编号或城市筛选...",
     "addButton": "新建门店",
+    "tenantBreakPolicyButton": "企业默认休息规则",
     "count": "共 {{count}} 家门店",
     "readOnlyHint": "当前角色仅可查看授权范围内的门店。",
     "empty": "暂无门店记录，请点击右上角新建首家门店。",
@@ -192,6 +193,7 @@
     "filterStore": "全部门店",
     "filterStatus": "全部状态",
     "addButton": "新建员工",
+    "exportCsv": "导出 CSV",
     "count": "共 {{count}} 位员工",
     "filteredCount": "显示 {{shown}} 位员工，共 {{total}} 位",
     "readOnlyHint": "当前角色仅可查看授权范围内的脱敏档案。",
@@ -234,8 +236,8 @@
       "hireDate": "入职日期",
       "contractType": "西班牙合同类型",
       "scheduleType": "全职 / 兼职",
-      "weeklyHours": "合同周工时（<= 40h）",
-      "vacationDays": "法定年假天数（>= 30 自然日）",
+      "weeklyHours": "合同周工时（≤ 40h）",
+      "vacationDays": "法定年假天数（≥ 30 自然日）",
       "nieDni": "NIE / DNI（AES-256-GCM 加密存储）",
       "iban": "IBAN 工资卡号（加密存储）",
       "naf": "NAF 社保号 12 位（加密存储）",
@@ -740,12 +742,42 @@
   },
   "leaves": {
     "title": "年假与请假管理",
-    "subtitle": "依据西班牙《工人法》Art. 38 ET 按自然日核算每年 >=30 天带薪年假，支持病假（Baja médica）与法定事假审批。",
+    "subtitle": "依据西班牙《工人法》Art. 38 ET 按自然日核算每年 ≥ 30 天带薪年假，支持病假（Baja médica）与法定事假审批。",
     "readOnlyHint": "当前角色仅可查看请假记录与假期余额。",
     "yearLabel": "核算年份",
     "employeeLabel": "查看员工",
     "allStores": "全部门店",
     "allStatuses": "全部状态",
+    "allPendingStatuses": "全部待审批",
+    "tabs": {
+      "approvals": "待审批"
+    },
+    "approvals": {
+      "queueGroupLabel": "待办审批视图",
+      "queues": {
+        "pending": "全部待审批",
+        "actionable": "待我审批",
+        "missingJustificante": "待补病假证明"
+      },
+      "actionsColumn": "处理",
+      "quickApprove": "批准",
+      "quickFinalApprove": "终审通过",
+      "reviewAction": "详情 / 驳回",
+      "verifyJustificanteAction": "上传 / 核验",
+      "viewDetailAction": "查看详情",
+      "missingProofBadge": "缺证明",
+      "waitingManager": "等待门店经理初审",
+      "waitingHr": "已初审，等待 HR 终审",
+      "departmentChip": "部门: {{department}}",
+      "emptyTitle": "当前暂无待审批假期",
+      "emptyDesc": "所有员工的请假申请均已处理完毕，可切换至「假期」查看历史记录或年假余额。",
+      "emptyJustificanteTitle": "暂无待补病假证明",
+      "emptyJustificanteDesc": "当前所有病假与就医记录均已上传证明文件。",
+      "emptyFilteredTitle": "当前筛选条件下暂无待办记录",
+      "emptyFilteredDesc": "可以清除门店、部门或员工筛选以查看全部待审批记录。",
+      "resetFilters": "清除筛选",
+      "viewAllHistory": "查看全部假期记录"
+    },
     "newRequest": "发起请假申请",
     "empty": "当前筛选条件下暂无请假记录。",
     "count": "共 {{count}} 条请假记录",
@@ -767,8 +799,15 @@
     },
     "prevYear": "上一年",
     "nextYear": "下一年",
-    "typeSwitcherTitle": "假期类型",
+    "typeSwitcherTitle": "假期类型（自然日）",
+    "typeCountDays": "{{count}} 天",
     "allTypes": "全部类型",
+    "actions": {
+      "adjustEntitlement": "调整假期额度",
+      "adjustEntitlementTitle": "调整员工年假额度",
+      "requestLeave": "申请休假",
+      "assignLeave": "为员工安排假期"
+    },
     "annualCalendarTitle": "{{year}} 年全年休假与西班牙法定节假日日历",
     "legend": {
       "approved": "已批准",
@@ -835,7 +874,7 @@
     },
     "detailDrawer": {
       "title": "请假申请详情",
-      "description": "批准假期前系统会自动校验是否与已发布班次冲突。",
+      "description": "批准假期后，系统将自动取消该员工在休假日期内的既有排班。",
       "employee": "员工",
       "type": "类型",
       "dates": "日期范围",
@@ -862,11 +901,19 @@
         "skipped": "已跳过",
         "pendingPrev": "待前序通过"
       }
+    },
+    "toast": {
+      "approved": "假期已批准。",
+      "approvedWithCancelledShifts": "假期已批准，已自动取消休假日期内的 {{count}} 个排班。",
+      "managerApproved": "门店初审已通过，已转交 HR 终审。",
+      "rejected": "已驳回该请假申请。",
+      "assigned": "已直接安排假期并生效。",
+      "assignedWithCancelledShifts": "已直接安排假期，并自动取消休假日期内的 {{count}} 个排班。"
     }
   },
   "documents": {
     "title": "合规文档与 SHA-256 电子签收",
-    "subtitle": "所有文档均存储于私有隔离存储，仅通过 <=60 秒临时签名链接访问，并记录不可篡改 SHA-256 签收存证。",
+    "subtitle": "所有文档均存储于私有隔离存储，仅通过 ≤ 60 秒临时签名链接访问，并记录不可篡改 SHA-256 签收存证。",
     "allCategories": "全部分类",
     "signatureFilterAll": "全部签收状态",
     "signatureFilterRequired": "需电子签收",
@@ -899,7 +946,7 @@
     },
     "uploadDrawer": {
       "title": "上传私有合规文档",
-      "description": "仅支持 PDF / JPG / PNG / WEBP（<= 10 MB），上传后由服务端校验文件魔数并生成 SHA-256 摘要。",
+      "description": "仅支持 PDF / JPG / PNG / WEBP（≤ 10 MB），上传后由服务端校验文件魔数并生成 SHA-256 摘要。",
       "file": "选择文件",
       "fileHint": "支持 PDF、JPG、PNG、WEBP，最大 10 MB",
       "fileRequired": "请先选择要上传的文件。",
@@ -1084,6 +1131,7 @@
     "error": "操作失败，请稍后重试。",
     "cancel": "取消",
     "close": "关闭",
+    "moreActions": "更多操作",
     "allEmployees": "全部员工",
     "selectEmployee": "选择员工",
     "searchEmployeePlaceholder": "搜索姓名、常用名或工号...",

@@ -833,27 +833,48 @@ def test_p1_p2_red_team_regressions(tmp_path: Path) -> None:
     assert r_hr_rev.status_code == 200
     assert r_hr_rev.json()["status"] == "approved"
 
-    # P1-4: DirectAssignLeaveUseCase rejects published shift conflict with 409
-    shift_repo.shifts.append(
-        Shift(
-            id=uuid4(),
-            tenant_id=env["tenant_id"],
-            store_id=store_a_id,
-            employee_id=emp1.id,
-            start_at_utc=datetime(2026, 12, 20, 8, 0, tzinfo=UTC),
-            end_at_utc=datetime(2026, 12, 20, 16, 0, tzinfo=UTC),
-            planned_break_minutes=0,
-            status=ShiftStatus.PUBLISHED,
-            notes="Morning",
-            created_by_user_id=env["hr_id"],
-            published_by_user_id=env["hr_id"],
-            published_at_utc=t0,
-            retention_until=datetime(2030, 12, 20, 16, 0, tzinfo=UTC),
-            created_at=t0,
-            updated_at=t0,
-        )
+    # P1-4: DirectAssignLeaveUseCase auto-cancels overlapping shifts and preserves other shifts
+    overlapping_shift_id = uuid4()
+    other_day_shift_id = uuid4()
+    shift_repo.shifts.extend(
+        [
+            Shift(
+                id=overlapping_shift_id,
+                tenant_id=env["tenant_id"],
+                store_id=store_a_id,
+                employee_id=emp1.id,
+                start_at_utc=datetime(2026, 12, 20, 8, 0, tzinfo=UTC),
+                end_at_utc=datetime(2026, 12, 20, 16, 0, tzinfo=UTC),
+                planned_break_minutes=0,
+                status=ShiftStatus.PUBLISHED,
+                notes="Morning",
+                created_by_user_id=env["hr_id"],
+                published_by_user_id=env["hr_id"],
+                published_at_utc=t0,
+                retention_until=datetime(2030, 12, 20, 16, 0, tzinfo=UTC),
+                created_at=t0,
+                updated_at=t0,
+            ),
+            Shift(
+                id=other_day_shift_id,
+                tenant_id=env["tenant_id"],
+                store_id=store_a_id,
+                employee_id=emp1.id,
+                start_at_utc=datetime(2026, 12, 22, 8, 0, tzinfo=UTC),
+                end_at_utc=datetime(2026, 12, 22, 16, 0, tzinfo=UTC),
+                planned_break_minutes=0,
+                status=ShiftStatus.PUBLISHED,
+                notes="Keep me",
+                created_by_user_id=env["hr_id"],
+                published_by_user_id=env["hr_id"],
+                published_at_utc=t0,
+                retention_until=datetime(2030, 12, 22, 16, 0, tzinfo=UTC),
+                created_at=t0,
+                updated_at=t0,
+            ),
+        ]
     )
-    r_conflict = client.post(
+    r_assign = client.post(
         "/api/v1/leaves/assign",
         headers=hr_headers,
         json={
@@ -861,10 +882,17 @@ def test_p1_p2_red_team_regressions(tmp_path: Path) -> None:
             "leave_type": "day_off",
             "start_date": "2026-12-20",
             "end_date": "2026-12-20",
-            "reason": "Conflicts with shift",
+            "reason": "Auto-cancel overlapping shift",
         },
     )
-    assert r_conflict.status_code == 409
+    assert r_assign.status_code == 201
+    assert r_assign.json()["status"] == "approved"
+    assert r_assign.json()["auto_cancelled_shifts_count"] == 1
+    shifts_map = {s.id: s for s in shift_repo.shifts}
+    assert shifts_map[overlapping_shift_id].status == ShiftStatus.CANCELLED
+    assert shifts_map[overlapping_shift_id].deleted_at is not None
+    assert shifts_map[other_day_shift_id].status == ShiftStatus.PUBLISHED
+    assert shifts_map[other_day_shift_id].deleted_at is None
 
     # P2-5: UpsertLeaveEntitlementUseCase rejects terminated employee
     emp_repo.employees[emp2.id] = replace(

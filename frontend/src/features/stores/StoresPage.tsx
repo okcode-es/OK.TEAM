@@ -9,6 +9,7 @@ import { Coffee, Plus, Search, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiClient, extractApiError } from '@/api/client'
 import type { StoreResponse } from '@/api/types'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { BreakPolicyForm } from '@/features/attendance/BreakPolicyForm'
 import {
   AlertDialog,
@@ -288,32 +289,37 @@ export function StoresPage() {
   })
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 id="stores-table-heading" className="text-2xl font-semibold tracking-tight text-slate-900">
-            {t('stores.title')}
-          </h1>
-          <p className="text-sm text-slate-600">{t('stores.subtitle')}</p>
-        </div>
-
-        {canManage && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setTenantBreakOpen(true)}
-            >
-              <Coffee className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />
-              {isEs ? 'Regla de descanso empresa' : '企业默认休息规则'}
-            </Button>
-            <Button type="button" onClick={openCreateDrawer}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {t('stores.addButton')}
-            </Button>
-          </div>
-        )}
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title={t('stores.title')}
+        titleId="stores-table-heading"
+        subtitle={t('stores.subtitle')}
+        actions={
+          canManage ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setTenantBreakOpen(true)}
+                className="whitespace-nowrap border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+              >
+                <Coffee className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                {t('stores.tenantBreakPolicyButton')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={openCreateDrawer}
+                className="whitespace-nowrap bg-[#2563EB] text-white hover:bg-blue-700"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {t('stores.addButton')}
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
 
       {!canManage && (
         <div className="rounded-md border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-600">

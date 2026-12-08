@@ -21,6 +21,7 @@ import type {
   AnnouncementResponse,
   StoreResponse,
 } from '@/api/types'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -229,29 +230,27 @@ export function AnnouncementsPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {t('announcements.title')}
-          </h1>
-          <p className="text-sm text-slate-600">{t('announcements.subtitle')}</p>
-        </div>
-
-        {canPublish && (
-          <Button
-            type="button"
-            onClick={() => {
-              setPublishError(null)
-              setPublishOpen(true)
-            }}
-            className="bg-slate-900 text-white hover:bg-slate-800"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t('announcements.publishButton')}
-          </Button>
-        )}
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title={t('announcements.title')}
+        subtitle={t('announcements.subtitle')}
+        actions={
+          canPublish ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setPublishError(null)
+                setPublishOpen(true)
+              }}
+              className="whitespace-nowrap bg-[#2563EB] text-white hover:bg-blue-700"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t('announcements.publishButton')}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {errorBanner && (
         <InlineNotice tone="danger" role="alert">

@@ -5,7 +5,7 @@ Pure Python standard library only (enforced by scripts/check_domain_purity.py).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
@@ -287,24 +287,29 @@ def check_shift_leave_conflict(
             )
 
 
-def check_leave_published_shift_conflict(
+def find_leave_overlapping_shifts(
     *,
     start_date: date,
     end_date: date,
     store_timezone: str,
     shifts: Sequence[Shift],
-) -> None:
-    """Raise ConflictError if approving a leave overlaps any non-cancelled published shift."""
+    store_timezones: Mapping[UUID, str] | None = None,
+) -> list[Shift]:
+    """Return active shifts (draft or published) whose store-local dates overlap the leave."""
     resolve_timezone(store_timezone)
+    overlapping: list[Shift] = []
     for shift in shifts:
-        if not shift.is_active or shift.status.value != "published":
+        if not shift.is_active:
             continue
-        touched = shift_local_dates(shift.start_at_utc, shift.end_at_utc, store_timezone)
+        tz_name = (
+            store_timezones.get(shift.store_id, store_timezone)
+            if store_timezones is not None
+            else store_timezone
+        )
+        touched = shift_local_dates(shift.start_at_utc, shift.end_at_utc, tz_name)
         if any(start_date <= d <= end_date for d in touched):
-            raise ConflictError(
-                f"Cannot approve leave overlapping published shift {shift.id} "
-                f"({shift.start_at_utc.isoformat()})"
-            )
+            overlapping.append(shift)
+    return overlapping
 
 
 def validate_leave_transition(current: LeaveStatus, target: LeaveStatus) -> None:

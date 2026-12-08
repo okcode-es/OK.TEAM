@@ -88,25 +88,26 @@ export function ProfileLeavesTab({ employee }: ProfileLeavesTabProps) {
   return (
     <div className="space-y-5">
       {canManageLeaves && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-nowrap items-center justify-end gap-2.5">
           <Button
             type="button"
             size="sm"
             variant="outline"
             onClick={() => setEntitlementOpen(true)}
-            className="border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            title={t('leaves.actions.adjustEntitlementTitle')}
+            className="whitespace-nowrap border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900"
           >
-            <CalendarCog className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />
-            {isEs ? 'Ajustar saldo de vacaciones' : '调整假期额度'}
+            <CalendarCog className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            {t('leaves.actions.adjustEntitlement')}
           </Button>
           <Button
             type="button"
             size="sm"
             onClick={() => setAssignOpen(true)}
-            className="bg-[#2563EB] text-white hover:bg-blue-700"
+            className="whitespace-nowrap bg-[#2563EB] text-white hover:bg-blue-700"
           >
             <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-            {isEs ? 'Asignar ausencia' : '为员工安排假期'}
+            {t('leaves.actions.assignLeave')}
           </Button>
         </div>
       )}
@@ -150,9 +151,9 @@ export function ProfileLeavesTab({ employee }: ProfileLeavesTabProps) {
               {balance.pending_days} d
             </CardContent>
           </Card>
-          <Card className="gap-1 border-blue-200 bg-blue-50/50 py-4">
+          <Card className="gap-1 border-slate-200 bg-white py-4 shadow-none">
             <CardHeader className="px-4 pb-0">
-              <CardTitle className="text-xs font-medium text-[#2563EB]">
+              <CardTitle className="text-xs font-medium text-slate-500">
                 {t('leaves.balance.remaining')}
               </CardTitle>
             </CardHeader>

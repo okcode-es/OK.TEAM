@@ -19,6 +19,7 @@ import {
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   FileText,
   Paperclip,
@@ -26,14 +27,14 @@ import {
   Upload,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import {
-  AttendancePage,
-  type AttendanceNavigationIntent,
-} from '@/features/attendance/AttendancePage'
+import { AttendancePage } from '@/features/attendance/AttendancePage'
 import { EmployeeCombobox } from '@/components/EmployeeCombobox'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { ActionMenu } from '@/components/ui/action-menu'
 import { TruncatedText } from '@/components/ui/tooltip'
 import { AssignLeaveSheet } from '@/features/leaves/AssignLeaveSheet'
 import { LeaveEntitlementDialog } from '@/features/leaves/LeaveEntitlementDialog'
+import { PendingApprovalsPanel } from '@/features/leaves/PendingApprovalsPanel'
 import { TeamCalendarGantt } from '@/features/leaves/TeamCalendarGantt'
 import {
   apiClient,
@@ -83,7 +84,13 @@ import {
 } from '@/components/ui/table'
 import { useAuth } from '@/features/auth/AuthContext'
 import { formatUtcDateTime, isImeComposing } from '@/lib/ime'
+import type {
+  LeaveApprovalQueueMode,
+  TimeManagementTab,
+  WorkspaceNavigationIntent,
+} from '@/lib/router'
 import { capitalizeFirstLetter } from '@/lib/spain'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 const PRIMARY_LEAVE_TYPES: LeaveType[] = [
@@ -137,7 +144,7 @@ function getMondayFirstCells(year: number, monthIndex: number): Array<number | n
   return cells
 }
 
-export type TimeManagementTab = 'team' | 'absences' | 'attendance'
+export type { TimeManagementTab }
 
 export function LeavesPage({
   initialTab = 'team',
@@ -145,7 +152,7 @@ export function LeavesPage({
   onConsumeIntent,
 }: {
   initialTab?: TimeManagementTab
-  initialIntent?: AttendanceNavigationIntent | null
+  initialIntent?: WorkspaceNavigationIntent | null
   onConsumeIntent?: () => void
 }) {
   const { activeTenant, profile } = useAuth()
@@ -166,15 +173,13 @@ function LeavesWorkspace({
   onConsumeIntent,
 }: {
   initialTab?: TimeManagementTab
-  initialIntent?: AttendanceNavigationIntent | null
+  initialIntent?: WorkspaceNavigationIntent | null
   onConsumeIntent?: () => void
 }) {
   const { t, i18n } = useTranslation()
   const { activeTenant, profile } = useAuth()
   const locale = i18n.language || 'zh-CN'
   const isEs = locale.startsWith('es')
-
-  const [activeTab, setActiveTab] = useState<TimeManagementTab>(initialTab)
 
   const role = activeTenant?.role
   const canReview =
@@ -184,18 +189,66 @@ function LeavesWorkspace({
   const isEmployeeRole = role === 'employee'
   const selfOnlyCalendar = isEmployeeRole || isAccountantRole
 
+  const [activeTab, setActiveTab] = useState<TimeManagementTab>(() => {
+    if (initialTab === 'attendance') return 'attendance'
+    if (initialIntent?.leavesTab) {
+      if (initialIntent.leavesTab === 'approvals' && !canReview) {
+        return 'absences'
+      }
+      return initialIntent.leavesTab
+    }
+    if (initialIntent && (initialIntent.employeeId || initialIntent.localDate)) {
+      return 'absences'
+    }
+    return initialTab
+  })
+
   const currentYear = new Date().getUTCFullYear()
 
-  const [year, setYear] = useState<number>(currentYear)
+  const [year, setYear] = useState<number>(() => {
+    if (initialIntent?.localDate) {
+      const targetYear = Number(initialIntent.localDate.slice(0, 4))
+      if (Number.isFinite(targetYear) && targetYear > 2000) {
+        return targetYear
+      }
+    }
+    return currentYear
+  })
   const [typeFilter, setTypeFilter] = useState<string>('all')
-  const [storeFilter, setStoreFilter] = useState<string>('all')
+  const [storeFilter, setStoreFilter] = useState<string>(
+    () => initialIntent?.storeId || 'all',
+  )
+  const [departmentFilter, setDepartmentFilter] = useState<string | null>(
+    () => initialIntent?.department || null,
+  )
   const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [employeeFilter, setEmployeeFilter] = useState<string>('all')
-  const [calendarEmployeeId, setCalendarEmployeeId] = useState<string>('')
+  const [employeeFilter, setEmployeeFilter] = useState<string>(() =>
+    initialIntent?.employeeId && !selfOnlyCalendar
+      ? initialIntent.employeeId
+      : 'all',
+  )
+  const [calendarEmployeeId, setCalendarEmployeeId] = useState<string>(() =>
+    initialIntent?.employeeId && !selfOnlyCalendar
+      ? initialIntent.employeeId
+      : '',
+  )
+  const [approvalQueueMode, setApprovalQueueMode] =
+    useState<LeaveApprovalQueueMode>(
+      () => initialIntent?.leavesQueue ?? 'pending',
+    )
+  const [pendingAutoOpenLeaveId, setPendingAutoOpenLeaveId] = useState<
+    string | null
+  >(() => initialIntent?.leaveId ?? null)
 
   const [stores, setStores] = useState<StoreResponse[]>([])
   const [employees, setEmployees] = useState<EmployeeResponse[]>([])
   const [requests, setRequests] = useState<LeaveRequestResponse[]>([])
+  const [approvalRequests, setApprovalRequests] = useState<
+    LeaveRequestResponse[]
+  >([])
+  const [approvalLoading, setApprovalLoading] = useState<boolean>(canReview)
+  const [quickApprovingId, setQuickApprovingId] = useState<string | null>(null)
+  const [teamCalendarRefreshKey, setTeamCalendarRefreshKey] = useState(0)
   const [calendarData, setCalendarData] = useState<LeaveCalendarResponse | null>(
     null,
   )
@@ -274,15 +327,16 @@ function LeavesWorkspace({
     setLoading(true)
     setErrorBanner(null)
     try {
+      const apiStatusFilter =
+        statusFilter !== 'all' && statusFilter !== 'pending'
+          ? (statusFilter as LeaveStatus)
+          : undefined
       const listPromise = apiClient.GET('/api/v1/leaves', {
         params: {
           query: {
             year,
             store_id: storeFilter !== 'all' ? storeFilter : undefined,
-            status:
-              statusFilter !== 'all'
-                ? (statusFilter as LeaveStatus)
-                : undefined,
+            status: apiStatusFilter,
           },
         },
       })
@@ -327,12 +381,27 @@ function LeavesWorkspace({
     t,
   ])
 
+  const loadApprovalQueue = useCallback(async () => {
+    if (!canReview) return
+    setApprovalLoading(true)
+    try {
+      const res = await apiClient.GET('/api/v1/leaves', {
+        params: { query: {} },
+      })
+      if (res.data) {
+        setApprovalRequests(res.data.items)
+      }
+    } finally {
+      setApprovalLoading(false)
+    }
+  }, [canReview])
+
+  const refreshAllLeaves = useCallback(async () => {
+    setTeamCalendarRefreshKey((v) => v + 1)
+    await Promise.all([loadData(), loadApprovalQueue()])
+  }, [loadData, loadApprovalQueue])
+
   useEffect(() => {
-    setStoreFilter('all')
-    setStatusFilter('all')
-    setTypeFilter('all')
-    setCalendarEmployeeId('')
-    setSelectedRequest(null)
     void loadMetadata()
   }, [loadMetadata, activeTenant?.tenant_id])
 
@@ -340,15 +409,42 @@ function LeavesWorkspace({
     void loadData()
   }, [loadData, activeTenant?.tenant_id])
 
+  useEffect(() => {
+    void loadApprovalQueue()
+  }, [loadApprovalQueue, activeTenant?.tenant_id])
+
   const employeeMap = useMemo(() => {
     const map = new Map<string, EmployeeResponse>()
     for (const emp of employees) map.set(emp.id, emp)
     return map
   }, [employees])
 
+  const totalPendingApprovalCount = useMemo(
+    () =>
+      approvalRequests.filter((req) => isPendingLeaveStatus(req.status)).length,
+    [approvalRequests],
+  )
+
   useEffect(() => {
     if (!initialIntent || initialTab === 'attendance') return
-    setActiveTab('absences')
+    if (initialIntent.leavesTab) {
+      setActiveTab(
+        initialIntent.leavesTab === 'approvals' && !canReview
+          ? 'absences'
+          : initialIntent.leavesTab,
+      )
+    } else if (initialIntent.employeeId || initialIntent.localDate) {
+      setActiveTab('absences')
+    }
+    if (initialIntent.leavesQueue) {
+      setApprovalQueueMode(initialIntent.leavesQueue)
+    }
+    if (initialIntent.storeId !== undefined) {
+      setStoreFilter(initialIntent.storeId || 'all')
+    }
+    if (initialIntent.department !== undefined) {
+      setDepartmentFilter(initialIntent.department || null)
+    }
     if (initialIntent.employeeId && !selfOnlyCalendar) {
       setEmployeeFilter(initialIntent.employeeId)
       setCalendarEmployeeId(initialIntent.employeeId)
@@ -359,18 +455,62 @@ function LeavesWorkspace({
         setYear(targetYear)
       }
     }
+    if (initialIntent.leaveId) {
+      setPendingAutoOpenLeaveId(initialIntent.leaveId)
+    }
     onConsumeIntent?.()
-  }, [initialIntent, initialTab, selfOnlyCalendar, onConsumeIntent])
+  }, [initialIntent, initialTab, canReview, selfOnlyCalendar, onConsumeIntent])
+
+  const openRequestDetail = useCallback((req: LeaveRequestResponse) => {
+    setSelectedRequest(req)
+    setReviewNote(req.review_note || '')
+    setDetailError(null)
+  }, [])
+
+  useEffect(() => {
+    if (!pendingAutoOpenLeaveId) return
+    const target =
+      approvalRequests.find((r) => r.id === pendingAutoOpenLeaveId) ??
+      requests.find((r) => r.id === pendingAutoOpenLeaveId)
+    if (target) {
+      openRequestDetail(target)
+      setPendingAutoOpenLeaveId(null)
+    } else if (!approvalLoading && !loading) {
+      setPendingAutoOpenLeaveId(null)
+    }
+  }, [
+    pendingAutoOpenLeaveId,
+    approvalRequests,
+    requests,
+    approvalLoading,
+    loading,
+    openRequestDetail,
+  ])
+
+  const handleSelectTeamCalendarLeave = useCallback(
+    (leaveId: string) => {
+      const target =
+        approvalRequests.find((r) => r.id === leaveId) ??
+        requests.find((r) => r.id === leaveId)
+      if (target) {
+        openRequestDetail(target)
+      }
+    },
+    [approvalRequests, requests, openRequestDetail],
+  )
 
   const filteredRequests = useMemo(() => {
     return requests.filter((r) => {
+      if (statusFilter === 'pending' && !isPendingLeaveStatus(r.status)) {
+        return false
+      }
       if (typeFilter !== 'all' && r.leave_type !== typeFilter) return false
       if (employeeFilter !== 'all' && r.employee_id !== employeeFilter) {
         return false
       }
       return true
     })
-  }, [requests, typeFilter, employeeFilter])
+  }, [requests, statusFilter, typeFilter, employeeFilter])
 
   const calendarHolidaysMap = useMemo(() => {
     const map = new Map<string, CalendarHolidayResponse>()
@@ -565,11 +705,31 @@ function LeavesWorkspace({
       setSubmitAttempted(false)
       setCreateReason('')
       setCreateJustificanteFile(null)
-      await loadData()
+      await refreshAllLeaves()
     } catch (err) {
       setCreateError(extractApiError(err, t('errors.GENERIC')))
     } finally {
       setCreating(false)
+    }
+  }
+
+  const showReviewOutcomeToast = (
+    approve: boolean,
+    updated: LeaveRequestResponse,
+  ) => {
+    const cancelledShifts = updated.auto_cancelled_shifts_count ?? 0
+    if (!approve) {
+      toast.success(t('leaves.toast.rejected'))
+    } else if (updated.status === 'pending_hr') {
+      toast.success(t('leaves.toast.managerApproved'))
+    } else if (cancelledShifts > 0) {
+      toast.success(
+        t('leaves.toast.approvedWithCancelledShifts', {
+          count: cancelledShifts,
+        }),
+      )
+    } else {
+      toast.success(t('leaves.toast.approved'))
     }
   }
 
@@ -589,10 +749,33 @@ function LeavesWorkspace({
         setDetailError(extractApiError(res.error, t('common.error')))
         return
       }
+      showReviewOutcomeToast(approve, res.data)
       setSelectedRequest(null)
-      await loadData()
+      await refreshAllLeaves()
     } finally {
       setProcessingAction(false)
+    }
+  }
+
+  const handleQuickApprove = async (req: LeaveRequestResponse) => {
+    if (!canReview) return
+    setQuickApprovingId(req.id)
+    try {
+      const res = await apiClient.POST('/api/v1/leaves/{leave_id}/review', {
+        params: { path: { leave_id: req.id } },
+        body: {
+          approve: true,
+          review_note: '',
+        },
+      })
+      if (res.error || !res.data) {
+        toast.error(extractApiError(res.error, t('common.error')))
+        return
+      }
+      showReviewOutcomeToast(true, res.data)
+      await refreshAllLeaves()
+    } finally {
+      setQuickApprovingId(null)
     }
   }
 
@@ -609,7 +792,7 @@ function LeavesWorkspace({
         return
       }
       setSelectedRequest(null)
-      await loadData()
+      await refreshAllLeaves()
     } finally {
       setProcessingAction(false)
     }
@@ -621,7 +804,7 @@ function LeavesWorkspace({
     setDetailError(null)
     try {
       await uploadJustificanteFile(selectedRequest.id, file)
-      await loadData()
+      await refreshAllLeaves()
       setSelectedRequest((prev) =>
         prev ? { ...prev, medical_document_id: 'uploaded' } : null,
       )
@@ -771,151 +954,240 @@ function LeavesWorkspace({
 
   const balance = calendarData?.vacation_balance ?? null
 
-  return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {isEs ? 'Gestión del tiempo' : '时间管理'}
-          </h1>
-          <p className="text-sm text-slate-600">
-            {activeTab === 'attendance'
-              ? isEs
-                ? 'Gestiona el calendario del equipo, las ausencias y el registro diario de jornada (RDL 8/2019).'
-                : '统一管理团队日历、休假申请与符合西班牙 RDL 8/2019 的每日考勤记录。'
-              : t('leaves.subtitle')}
-          </p>
-        </div>
+  const totalCalendarDays = useMemo(
+    () =>
+      ALL_LEAVE_TYPES.reduce(
+        (sum, lt) => sum + (calendarData?.type_counts?.[lt] ?? 0),
+        0,
+      ),
+    [calendarData],
+  )
 
-        <div className="flex flex-wrap items-center gap-2">
-          {activeTab === 'absences' && (
-            <div className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setYear((y) => y - 1)}
-                aria-label={t('leaves.prevYear')}
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              <span className="px-2.5 text-sm font-semibold text-slate-900 tabular-nums">
-                {year}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setYear((y) => y + 1)}
-                aria-label={t('leaves.nextYear')}
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-          )}
+  const openCreateSheet = () => {
+    setCreateError(null)
+    setSubmitAttempted(false)
+    setCreateJustificanteFile(null)
+    setPendingJustificanteLeaveId(null)
+    setCreateOpen(true)
+  }
 
-          {canReview && activeTab !== 'attendance' && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setEntitlementOpen(true)}
-                className="border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              >
-                <CalendarCog className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />
-                {isEs ? 'Ajustar saldo de vacaciones' : '调整假期额度'}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setAssignOpen(true)}
-                className="border-blue-200 bg-blue-50/70 text-[#2563EB] hover:bg-blue-100/70"
-              >
-                <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-                {isEs ? 'Asignar ausencia' : '为员工安排假期'}
-              </Button>
-            </>
-          )}
-
+  const headerActions = (() => {
+    if (canReview && activeTab !== 'attendance') {
+      return (
+        <>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setEntitlementOpen(true)}
+            title={t('leaves.actions.adjustEntitlementTitle')}
+            className="whitespace-nowrap border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+          >
+            <CalendarCog className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            {t('leaves.actions.adjustEntitlement')}
+          </Button>
           {canCreate && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                setCreateError(null)
-                setSubmitAttempted(false)
-                setCreateJustificanteFile(null)
-                setPendingJustificanteLeaveId(null)
-                setCreateOpen(true)
-              }}
-              className="bg-[#2563EB] text-white hover:bg-blue-700"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {isEs ? 'Solicitar ausencia' : '申请休假'}
-            </Button>
+            <ActionMenu
+              label={t('common.moreActions')}
+              ariaLabel={t('common.moreActions')}
+              items={[
+                {
+                  id: 'request-leave',
+                  label: t('leaves.actions.requestLeave'),
+                  icon: Plus,
+                  onSelect: openCreateSheet,
+                },
+              ]}
+            />
           )}
-        </div>
-      </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setAssignOpen(true)}
+            className="whitespace-nowrap bg-[#2563EB] text-white hover:bg-blue-700"
+          >
+            <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+            {t('leaves.actions.assignLeave')}
+          </Button>
+        </>
+      )
+    }
 
-      {/* Unified Time Management Tabs */}
-      <div
-        role="tablist"
-        aria-label={isEs ? 'Gestión del tiempo' : '时间管理'}
-        className="flex items-center gap-6 overflow-x-auto border-b border-slate-200"
-      >
-        <button
+    if (canCreate) {
+      return (
+        <Button
           type="button"
-          role="tab"
-          aria-selected={activeTab === 'team'}
-          onClick={() => setActiveTab('team')}
-          className={cn(
-            'inline-flex shrink-0 items-center gap-2 border-b-2 px-1 pb-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
-            activeTab === 'team'
-              ? 'border-[#2563EB] text-[#2563EB]'
-              : 'border-transparent text-slate-600 hover:text-slate-900',
-          )}
+          size="sm"
+          onClick={openCreateSheet}
+          className="whitespace-nowrap bg-[#2563EB] text-white hover:bg-blue-700"
         >
-          <CalendarDays className="h-4 w-4" aria-hidden="true" />
-          <span>{isEs ? 'Calendario del equipo' : '团队日历'}</span>
-        </button>
-        {canViewAbsences && (
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {t('leaves.actions.requestLeave')}
+        </Button>
+      )
+    }
+
+    return undefined
+  })()
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <PageHeader
+        title={isEs ? 'Gestión del tiempo' : '时间管理'}
+        subtitle={
+          activeTab === 'attendance'
+            ? isEs
+              ? 'Gestiona el calendario del equipo, las ausencias y el registro diario de jornada (RDL 8/2019).'
+              : '统一管理团队日历、休假申请与符合西班牙 RDL 8/2019 的每日考勤记录。'
+            : t('leaves.subtitle')
+        }
+        actions={headerActions}
+      />
+
+      {/* Unified Time Management Tabs + Contextual Year Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
+        <div
+          role="tablist"
+          aria-label={isEs ? 'Gestión del tiempo' : '时间管理'}
+          className="flex items-center gap-6 overflow-x-auto"
+        >
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'absences'}
-            onClick={() => setActiveTab('absences')}
+            aria-selected={activeTab === 'team'}
+            onClick={() => setActiveTab('team')}
             className={cn(
               'inline-flex shrink-0 items-center gap-2 border-b-2 px-1 pb-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
-              activeTab === 'absences'
+              activeTab === 'team'
                 ? 'border-[#2563EB] text-[#2563EB]'
                 : 'border-transparent text-slate-600 hover:text-slate-900',
             )}
           >
-            <CalendarClock className="h-4 w-4" aria-hidden="true" />
-            <span>{isEs ? 'Ausencia' : '假期'}</span>
+            <CalendarDays className="h-4 w-4" aria-hidden="true" />
+            <span>{isEs ? 'Calendario del equipo' : '团队日历'}</span>
           </button>
-        )}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'attendance'}
-          onClick={() => setActiveTab('attendance')}
-          className={cn(
-            'inline-flex shrink-0 items-center gap-2 border-b-2 px-1 pb-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
-            activeTab === 'attendance'
-              ? 'border-[#2563EB] text-[#2563EB]'
-              : 'border-transparent text-slate-600 hover:text-slate-900',
+          {canReview && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'approvals'}
+              onClick={() => setActiveTab('approvals')}
+              className={cn(
+                'inline-flex shrink-0 items-center gap-2 border-b-2 px-1 pb-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
+                activeTab === 'approvals'
+                  ? 'border-[#2563EB] text-[#2563EB]'
+                  : 'border-transparent text-slate-600 hover:text-slate-900',
+              )}
+            >
+              <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+              <span>{t('leaves.tabs.approvals')}</span>
+              {totalPendingApprovalCount > 0 && (
+                <span
+                  className={cn(
+                    'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
+                    activeTab === 'approvals'
+                      ? 'bg-blue-100 text-[#2563EB]'
+                      : 'bg-amber-100 text-amber-800',
+                  )}
+                >
+                  {totalPendingApprovalCount}
+                </span>
+              )}
+            </button>
           )}
-        >
-          <Clock className="h-4 w-4" aria-hidden="true" />
-          <span>{isEs ? 'Registro de jornada' : '考勤记录'}</span>
-        </button>
+          {canViewAbsences && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'absences'}
+              onClick={() => setActiveTab('absences')}
+              className={cn(
+                'inline-flex shrink-0 items-center gap-2 border-b-2 px-1 pb-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
+                activeTab === 'absences'
+                  ? 'border-[#2563EB] text-[#2563EB]'
+                  : 'border-transparent text-slate-600 hover:text-slate-900',
+              )}
+            >
+              <CalendarClock className="h-4 w-4" aria-hidden="true" />
+              <span>{isEs ? 'Ausencia' : '假期'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'attendance'}
+            onClick={() => setActiveTab('attendance')}
+            className={cn(
+              'inline-flex shrink-0 items-center gap-2 border-b-2 px-1 pb-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none',
+              activeTab === 'attendance'
+                ? 'border-[#2563EB] text-[#2563EB]'
+                : 'border-transparent text-slate-600 hover:text-slate-900',
+            )}
+          >
+            <Clock className="h-4 w-4" aria-hidden="true" />
+            <span>{isEs ? 'Registro de jornada' : '考勤记录'}</span>
+          </button>
+        </div>
+
+        {activeTab === 'absences' && (
+          <div className="mb-1.5 flex shrink-0 items-center rounded-lg border border-slate-200 bg-white p-0.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => setYear((y) => y - 1)}
+              aria-label={t('leaves.prevYear')}
+              className="text-slate-600 hover:text-slate-900"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            <span className="px-2.5 text-xs font-semibold text-slate-900 tabular-nums">
+              {year}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => setYear((y) => y + 1)}
+              aria-label={t('leaves.nextYear')}
+              className="text-slate-600 hover:text-slate-900"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        )}
       </div>
 
-      {activeTab === 'team' && <TeamCalendarGantt stores={stores} />}
+      {activeTab === 'team' && (
+        <TeamCalendarGantt
+          stores={stores}
+          refreshKey={teamCalendarRefreshKey}
+          onSelectLeaveId={canViewAbsences ? handleSelectTeamCalendarLeave : undefined}
+        />
+      )}
+
+      {activeTab === 'approvals' && canReview && (
+        <PendingApprovalsPanel
+          requests={approvalRequests}
+          loading={approvalLoading}
+          role={role}
+          stores={stores}
+          employees={employees}
+          queueMode={approvalQueueMode}
+          onQueueModeChange={setApprovalQueueMode}
+          storeFilter={storeFilter}
+          onStoreFilterChange={setStoreFilter}
+          departmentFilter={departmentFilter}
+          onClearDepartmentFilter={() => setDepartmentFilter(null)}
+          employeeFilter={employeeFilter}
+          onEmployeeFilterChange={setEmployeeFilter}
+          quickApprovingId={quickApprovingId}
+          onQuickApprove={(req) => void handleQuickApprove(req)}
+          onSelectRequest={openRequestDetail}
+          onSwitchToAllHistory={() => setActiveTab('absences')}
+        />
+      )}
 
       {activeTab === 'attendance' && (
         <AttendancePage
@@ -930,9 +1202,9 @@ function LeavesWorkspace({
           {/* Main Split: Left Vertical Type Switcher + Right KPI & 12-month Calendar */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left Type Switcher */}
-        <aside className="space-y-2 lg:col-span-3">
-          <div className="rounded-md border border-slate-200 bg-white p-2">
-            <div className="mb-1.5 px-2 text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+        <aside className="space-y-3 lg:col-span-3">
+          <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+            <div className="mb-1.5 px-2 text-[11px] font-medium tracking-wide text-slate-500">
               {t('leaves.typeSwitcherTitle')}
             </div>
             <div className="flex flex-col gap-1">
@@ -940,15 +1212,15 @@ function LeavesWorkspace({
                 type="button"
                 onClick={() => setTypeFilter('all')}
                 className={cn(
-                  'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs font-medium transition-colors',
+                  'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors',
                   typeFilter === 'all'
-                    ? 'bg-slate-900 text-white'
+                    ? 'bg-[#0B1120] text-white'
                     : 'text-slate-700 hover:bg-slate-100',
                 )}
               >
                 <span className="min-w-0 flex-1 truncate">{t('leaves.allTypes')}</span>
-                <span className="shrink-0 text-[11px] opacity-80 tabular-nums">
-                  {requests.length}
+                <span className="shrink-0 text-[11px] opacity-85 tabular-nums">
+                  {t('leaves.typeCountDays', { count: totalCalendarDays })}
                 </span>
               </button>
 
@@ -958,15 +1230,17 @@ function LeavesWorkspace({
                   type="button"
                   onClick={() => setTypeFilter(lt)}
                   className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs font-medium transition-colors',
+                    'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors',
                     typeFilter === lt
-                      ? 'bg-slate-900 text-white'
+                      ? 'bg-[#0B1120] text-white'
                       : 'text-slate-700 hover:bg-slate-100',
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate">{t(`leaves.types.${lt}`)}</span>
-                  <span className="shrink-0 text-[11px] opacity-80 tabular-nums">
-                    {calendarData?.type_counts?.[lt] ?? 0}
+                  <span className="shrink-0 text-[11px] opacity-85 tabular-nums">
+                    {t('leaves.typeCountDays', {
+                      count: calendarData?.type_counts?.[lt] ?? 0,
+                    })}
                   </span>
                 </button>
               ))}
@@ -979,15 +1253,17 @@ function LeavesWorkspace({
                   type="button"
                   onClick={() => setTypeFilter(lt)}
                   className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors',
+                    'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
                     typeFilter === lt
-                      ? 'bg-slate-900 text-white'
+                      ? 'bg-[#0B1120] text-white'
                       : 'text-slate-600 hover:bg-slate-100',
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate">{t(`leaves.types.${lt}`)}</span>
-                  <span className="shrink-0 text-[11px] opacity-80 tabular-nums">
-                    {calendarData?.type_counts?.[lt] ?? 0}
+                  <span className="shrink-0 text-[11px] opacity-85 tabular-nums">
+                    {t('leaves.typeCountDays', {
+                      count: calendarData?.type_counts?.[lt] ?? 0,
+                    })}
                   </span>
                 </button>
               ))}
@@ -995,7 +1271,7 @@ function LeavesWorkspace({
           </div>
 
           {!selfOnlyCalendar && employees.length > 0 && (
-            <div className="rounded-md border border-slate-200 bg-white p-2.5">
+            <div className="rounded-xl border border-slate-200 bg-white p-2.5">
               <Label className="mb-1.5 block text-[11px] text-slate-500">
                 {t('leaves.employeeLabel')}
               </Label>
@@ -1010,15 +1286,15 @@ function LeavesWorkspace({
           )}
         </aside>
 
-        {/* Right Content: 3 KPIs + 12-month Calendar */}
+        {/* Right Content: 4 KPIs (remaining + approved + pending = entitled) + 12-month Calendar */}
         <div className="space-y-4 lg:col-span-9">
-          {/* 3 KPI Cards */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-md border border-slate-200 bg-white p-3.5">
+          {/* 4 KPI Cards */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="text-xs font-medium text-slate-500">
                 {t('leaves.kpi.remaining')}
               </div>
-              <div className="mt-1 text-2xl font-semibold text-[#2563EB] tabular-nums">
+              <div className="mt-1.5 text-2xl font-semibold text-[#2563EB] tabular-nums">
                 {balance ? balance.remaining_days : '—'}{' '}
                 <span className="text-xs font-normal text-slate-500">
                   {t('leaves.kpi.daysUnit')}
@@ -1026,11 +1302,11 @@ function LeavesWorkspace({
               </div>
             </div>
 
-            <div className="rounded-md border border-slate-200 bg-white p-3.5">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="text-xs font-medium text-slate-500">
                 {t('leaves.kpi.approved')}
               </div>
-              <div className="mt-1 text-2xl font-semibold text-emerald-700 tabular-nums">
+              <div className="mt-1.5 text-2xl font-semibold text-emerald-700 tabular-nums">
                 {balance ? balance.approved_days : '—'}{' '}
                 <span className="text-xs font-normal text-slate-500">
                   {t('leaves.kpi.daysUnit')}
@@ -1038,11 +1314,23 @@ function LeavesWorkspace({
               </div>
             </div>
 
-            <div className="rounded-md border border-slate-200 bg-white p-3.5">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="text-xs font-medium text-slate-500">
+                {t('leaves.kpi.pending')}
+              </div>
+              <div className="mt-1.5 text-2xl font-semibold text-amber-700 tabular-nums">
+                {balance ? balance.pending_days : '—'}{' '}
+                <span className="text-xs font-normal text-slate-500">
+                  {t('leaves.kpi.daysUnit')}
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="text-xs font-medium text-slate-500">
                 {t('leaves.kpi.entitled')}
               </div>
-              <div className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">
+              <div className="mt-1.5 text-2xl font-semibold text-slate-900 tabular-nums">
                 {balance ? balance.entitled_days : '—'}{' '}
                 <span className="text-xs font-normal text-slate-500">
                   {t('leaves.kpi.daysUnit')}
@@ -1180,6 +1468,9 @@ function LeavesWorkspace({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t('leaves.allStatuses')}</SelectItem>
+              <SelectItem value="pending">
+                {t('leaves.allPendingStatuses')}
+              </SelectItem>
               <SelectItem value="pending_manager">
                 {t('leaves.statuses.pending_manager')}
               </SelectItem>
@@ -1243,11 +1534,7 @@ function LeavesWorkspace({
                 <TableRow
                   key={row.id}
                   className="cursor-pointer hover:bg-slate-50"
-                  onClick={() => {
-                    setSelectedRequest(row.original)
-                    setReviewNote(row.original.review_note || '')
-                    setDetailError(null)
-                  }}
+                  onClick={() => openRequestDetail(row.original)}
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
@@ -1870,14 +2157,14 @@ function LeavesWorkspace({
         employees={employees}
         stores={stores}
         defaultYear={year}
-        onSuccess={loadData}
+        onSuccess={refreshAllLeaves}
       />
 
       <AssignLeaveSheet
         open={assignOpen}
         onOpenChange={setAssignOpen}
         employees={employees}
-        onSuccess={loadData}
+        onSuccess={refreshAllLeaves}
       />
     </div>
   )

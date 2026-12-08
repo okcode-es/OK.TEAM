@@ -1,7 +1,6 @@
 import {
   useEffect,
   useMemo,
-  useRef,
   useState,
   type FormEvent,
 } from 'react'
@@ -40,6 +39,8 @@ import type {
   LeaveStatus,
   ShiftResponse,
 } from '@/api/types'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { ActionMenu } from '@/components/ui/action-menu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -361,8 +362,6 @@ export function AttendancePage({
   const [batchSubmitting, setBatchSubmitting] = useState(false)
 
   // Menus & Drawers
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
-  const moreMenuRef = useRef<HTMLDivElement | null>(null)
   const [exportingType, setExportingType] = useState<'csv' | 'pdf' | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [detailsSheetOpen, setDetailsSheetOpen] = useState(false)
@@ -381,28 +380,6 @@ export function AttendancePage({
   const [correctionReason, setCorrectionReason] = useState<string>('')
   const [submittingCorrection, setSubmittingCorrection] = useState(false)
   const [drawerError, setDrawerError] = useState<string | null>(null)
-
-  // Close More Actions popover on outside click / Escape
-  useEffect(() => {
-    if (!moreMenuOpen) return
-    const handleOutside = (e: MouseEvent) => {
-      if (
-        moreMenuRef.current &&
-        !moreMenuRef.current.contains(e.target as Node)
-      ) {
-        setMoreMenuOpen(false)
-      }
-    }
-    const handleEsc = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setMoreMenuOpen(false)
-    }
-    document.addEventListener('mousedown', handleOutside)
-    document.addEventListener('keydown', handleEsc)
-    return () => {
-      document.removeEventListener('mousedown', handleOutside)
-      document.removeEventListener('keydown', handleEsc)
-    }
-  }, [moreMenuOpen])
 
   useEffect(() => {
     if (!initialIntent) return
@@ -872,7 +849,6 @@ export function AttendancePage({
   }
 
   const handleExport = async (kind: 'csv' | 'pdf') => {
-    setMoreMenuOpen(false)
     setExportingType(kind)
     try {
       const params = new URLSearchParams()
@@ -1049,12 +1025,10 @@ export function AttendancePage({
   return (
     <div className="space-y-6">
       {!embedded && (
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {isEs ? 'Gestión del tiempo' : '时间管理'}
-          </h1>
-          <p className="text-sm leading-relaxed text-slate-600">{t('attendance.subtitle')}</p>
-        </div>
+        <PageHeader
+          title={isEs ? 'Gestión del tiempo' : '时间管理'}
+          subtitle={t('attendance.subtitle')}
+        />
       )}
 
       {/* Date & View Toolbar */}
@@ -1154,75 +1128,53 @@ export function AttendancePage({
           </Button>
 
           {/* More Actions menu */}
-          <div ref={moreMenuRef} className="relative">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              aria-haspopup="menu"
-              aria-expanded={moreMenuOpen}
-              aria-label={t('attendance.redesign.moreActions')}
-              title={t('attendance.redesign.moreActions')}
-              onClick={() => setMoreMenuOpen((prev) => !prev)}
-              className="h-8 w-8 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-            >
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-            </Button>
-
-            {moreMenuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-md"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={exportingType !== null}
-                  onClick={() => void handleExport('pdf')}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50"
-                >
-                  <FileText className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
-                  <span>
-                    {exportingType === 'pdf'
-                      ? t('attendance.exporting')
-                      : t('attendance.redesign.exportPdf')}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={exportingType !== null}
-                  onClick={() => void handleExport('csv')}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50"
-                >
-                  <Download className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                  <span>
-                    {exportingType === 'csv'
-                      ? t('attendance.exporting')
-                      : t('attendance.redesign.exportCsv')}
-                  </span>
-                </button>
-                {(canSelfClock || canCorrect) && (
-                  <>
-                    <Separator className="my-1" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMoreMenuOpen(false)
+          <ActionMenu
+            iconOnly
+            ariaLabel={t('attendance.redesign.moreActions')}
+            triggerClassName="h-8 w-8 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            menuClassName="min-w-60"
+            items={[
+              {
+                id: 'export-pdf',
+                label:
+                  exportingType === 'pdf'
+                    ? t('attendance.exporting')
+                    : t('attendance.redesign.exportPdf'),
+                icon: FileText,
+                iconClassName: 'text-[#2563EB]',
+                disabled: exportingType !== null,
+                onSelect: () => {
+                  void handleExport('pdf')
+                },
+              },
+              {
+                id: 'export-csv',
+                label:
+                  exportingType === 'csv'
+                    ? t('attendance.exporting')
+                    : t('attendance.redesign.exportCsv'),
+                icon: Download,
+                disabled: exportingType !== null,
+                onSelect: () => {
+                  void handleExport('csv')
+                },
+              },
+              ...(canSelfClock || canCorrect
+                ? [
+                    {
+                      id: 'manual-entry',
+                      label: t('attendance.redesign.manualEntry'),
+                      icon: PenLine,
+                      separatorBefore: true,
+                      onSelect: () => {
                         setManualDayDefaultDate(undefined)
                         setManualDayOpen(true)
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100"
-                    >
-                      <PenLine className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                      <span>{t('attendance.redesign.manualEntry')}</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+                      },
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </div>
       </div>
 

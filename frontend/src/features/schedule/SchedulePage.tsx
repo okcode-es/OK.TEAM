@@ -32,6 +32,8 @@ import type {
 import { QuickScheduleSheet } from './QuickScheduleSheet'
 import { formatBatchResultToast } from './batchToast'
 import { EmployeeCombobox } from '@/components/EmployeeCombobox'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { ActionMenu } from '@/components/ui/action-menu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -608,34 +610,73 @@ function ScheduleWorkspace() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {t('schedule.title')}
-          </h1>
-          <p className="text-sm text-slate-600">{t('schedule.subtitle')}</p>
-        </div>
-        {!canEdit && (
-          <Badge
-            variant="outline"
-            className="self-start border-slate-200 bg-white text-slate-600"
-          >
-            {t('schedule.readOnlyHint')}
-          </Badge>
-        )}
-      </div>
+      <PageHeader
+        title={t('schedule.title')}
+        subtitle={t('schedule.subtitle')}
+        actions={
+          canEdit ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loading || !schedule || filteredRows.length === 0}
+                onClick={() => openQuickSchedule(null)}
+                className="whitespace-nowrap border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+              >
+                <CalendarPlus className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                {t('schedule.quickSchedule')}
+              </Button>
+              <ActionMenu
+                label={t('common.moreActions')}
+                ariaLabel={t('common.moreActions')}
+                items={[
+                  {
+                    id: 'copy-prev-week',
+                    label: copyingPrevWeek
+                      ? t('schedule.copyingPrevWeek')
+                      : t('schedule.copyPrevWeek'),
+                    icon: Copy,
+                    disabled: copyingPrevWeek || loading || !schedule,
+                    onSelect: () => {
+                      void handleCopyPreviousWeek()
+                    },
+                  },
+                ]}
+              />
+              <Button
+                type="button"
+                size="sm"
+                disabled={publishing || !hasDraftShifts || !schedule}
+                onClick={() => void handlePublishWeek()}
+                className="whitespace-nowrap bg-[#2563EB] text-white hover:bg-blue-700"
+              >
+                <Send className="h-4 w-4" aria-hidden="true" />
+                {publishing ? t('schedule.publishing') : t('schedule.publishWeek')}
+              </Button>
+            </>
+          ) : (
+            <Badge
+              variant="outline"
+              className="whitespace-nowrap border-slate-200 bg-white text-slate-600"
+            >
+              {t('schedule.readOnlyHint')}
+            </Badge>
+          )
+        }
+      />
 
-      {/* Compact Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-3">
+      {/* Compact Filter & Week Navigation Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {stores.length > 0 && (
             <Select
               value={selectedStoreId}
               onValueChange={(val) => {
                 setSelectedStoreId(val)
-                          }}
+              }}
             >
               <SelectTrigger
                 className="min-w-44 bg-white"
@@ -724,42 +765,6 @@ function ScheduleWorkspace() {
             />
           )}
         </div>
-
-        {canEdit && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={loading || !schedule || filteredRows.length === 0}
-              onClick={() => openQuickSchedule(null)}
-            >
-              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-              {t('schedule.quickSchedule')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={copyingPrevWeek || loading || !schedule}
-              onClick={() => void handleCopyPreviousWeek()}
-            >
-              <Copy className="h-4 w-4" aria-hidden="true" />
-              {copyingPrevWeek
-                ? t('schedule.copyingPrevWeek')
-                : t('schedule.copyPrevWeek')}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={publishing || !hasDraftShifts || !schedule}
-              onClick={() => void handlePublishWeek()}
-            >
-              <Send className="h-4 w-4" aria-hidden="true" />
-              {publishing ? t('schedule.publishing') : t('schedule.publishWeek')}
-            </Button>
-          </div>
-        )}
       </div>
 
       {/* Banners */}

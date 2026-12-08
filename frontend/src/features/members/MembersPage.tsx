@@ -14,6 +14,7 @@ import type {
   StoreResponse,
   UserRole,
 } from '@/api/types'
+import { PageHeader } from '@/components/layout/PageHeader'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -371,24 +372,24 @@ export function MembersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1
-            id="members-table-heading"
-            className="text-2xl font-semibold tracking-tight text-slate-900"
-          >
-            {t('members.title')}
-          </h1>
-          <p className="text-sm leading-relaxed text-slate-600">{t('members.subtitle')}</p>
-        </div>
-
-        {canManage && (
-          <Button type="button" onClick={openCreateDrawer}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t('members.addButton')}
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title={t('members.title')}
+        titleId="members-table-heading"
+        subtitle={t('members.subtitle')}
+        actions={
+          canManage ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={openCreateDrawer}
+              className="whitespace-nowrap bg-[#2563EB] text-white hover:bg-blue-700"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t('members.addButton')}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {!canManage && (
         <div className="rounded-md border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-600">

@@ -37,9 +37,9 @@ from app.domain.leaves import (
     VacationBalance,
     calculate_natural_days,
     check_leave_overlap,
-    check_leave_published_shift_conflict,
     compute_leave_retention_until,
     compute_vacation_balance,
+    find_leave_overlapping_shifts,
     split_days_by_year,
     validate_entitlement_values,
     validate_leave_transition,
@@ -61,6 +61,7 @@ from app.domain.repositories import (
     ShiftRepository,
     StoreRepository,
 )
+from app.domain.scheduling import Shift, ShiftStatus, shift_local_dates
 from app.domain.security import AuthenticatedPrincipal, ForbiddenScopeError, UserRole
 
 _LEAVE_REVIEW_ROLES: frozenset[UserRole] = frozenset(
@@ -90,6 +91,112 @@ class ReviewLeaveCommand:
     leave_id: UUID
     approve: bool
     review_note: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class LeaveApprovalResult:
+    leave: LeaveRequest
+    cancelled_shifts_count: int = 0
+
+
+async def _find_overlapping_shifts_for_leave(
+    *,
+    tenant_id: UUID,
+    employee_id: UUID,
+    primary_store_id: UUID,
+    start_date: date,
+    end_date: date,
+    shift_repo: ShiftRepository,
+    store_repo: StoreRepository,
+    payroll_repo: PayrollClosingRepository | None,
+) -> list[Shift]:
+    store = await store_repo.get_by_id(tenant_id, primary_store_id)
+    if store is None:
+        raise EntityNotFoundError(f"Store {primary_store_id} not found")
+
+    win_start = datetime(
+        start_date.year, start_date.month, start_date.day, tzinfo=UTC
+    ) - timedelta(days=1)
+    win_end = datetime(
+        end_date.year, end_date.month, end_date.day, tzinfo=UTC
+    ) + timedelta(days=2)
+    shifts = await shift_repo.list_by_employee_window(
+        tenant_id,
+        employee_id,
+        window_start_utc=win_start,
+        window_end_utc=win_end,
+    )
+
+    store_timezones: dict[UUID, str] = {store.id: store.timezone}
+    for shift in shifts:
+        if shift.store_id not in store_timezones:
+            other_store = await store_repo.get_by_id(tenant_id, shift.store_id)
+            store_timezones[shift.store_id] = (
+                other_store.timezone if other_store is not None else store.timezone
+            )
+
+    overlapping = find_leave_overlapping_shifts(
+        start_date=start_date,
+        end_date=end_date,
+        store_timezone=store.timezone,
+        shifts=shifts,
+        store_timezones=store_timezones,
+    )
+
+    if payroll_repo is not None and overlapping:
+        other_store_months: dict[UUID, set[str]] = defaultdict(set)
+        for shift in overlapping:
+            if shift.store_id == primary_store_id:
+                continue
+            tz_name = store_timezones.get(shift.store_id, store.timezone)
+            touched = shift_local_dates(shift.start_at_utc, shift.end_at_utc, tz_name)
+            for d in touched:
+                other_store_months[shift.store_id].add(d.strftime("%Y-%m"))
+        for other_store_id, months in other_store_months.items():
+            closed_months = await payroll_repo.list_closed_months_for_store(
+                tenant_id,
+                other_store_id,
+                sorted(months),
+            )
+            if closed_months:
+                raise ConflictError(
+                    f"Cannot auto-cancel overlapping shifts: payroll month(s) "
+                    f"{sorted(closed_months)} are closed for store {other_store_id}"
+                )
+
+    return overlapping
+
+
+async def _cancel_overlapping_shifts(
+    *,
+    shift_repo: ShiftRepository,
+    shifts: list[Shift],
+    now: datetime,
+) -> int:
+    cancelled_count = 0
+    for shift in shifts:
+        cancelled = Shift(
+            id=shift.id,
+            tenant_id=shift.tenant_id,
+            store_id=shift.store_id,
+            employee_id=shift.employee_id,
+            start_at_utc=shift.start_at_utc,
+            end_at_utc=shift.end_at_utc,
+            planned_break_minutes=shift.planned_break_minutes,
+            status=ShiftStatus.CANCELLED,
+            notes=shift.notes,
+            created_by_user_id=shift.created_by_user_id,
+            published_by_user_id=shift.published_by_user_id,
+            published_at_utc=shift.published_at_utc,
+            retention_until=shift.retention_until,
+            created_at=shift.created_at,
+            updated_at=now,
+            deleted_at=now,
+        )
+        saved_shift = await shift_repo.update(cancelled)
+        if saved_shift is not None:
+            cancelled_count += 1
+    return cancelled_count
 
 
 async def _resolve_self_employee(
@@ -416,7 +523,7 @@ class ReviewLeaveRequestUseCase:
         cmd: ReviewLeaveCommand,
         *,
         now_utc: datetime,
-    ) -> LeaveRequest:
+    ) -> LeaveApprovalResult:
         if principal.role not in _LEAVE_REVIEW_ROLES:
             raise ForbiddenScopeError(
                 "Only owners, HR, or store managers may approve or reject leave requests"
@@ -471,10 +578,8 @@ class ReviewLeaveRequestUseCase:
             LeaveStatus.PENDING_HR if one_step_final else leave.status, target_status
         )
 
+        overlapping_shifts: list[Shift] = []
         if target_status == LeaveStatus.APPROVED:
-            store = await self._store_repo.get_by_id(principal.tenant_id, leave.store_id)
-            if store is None:
-                raise EntityNotFoundError(f"Store {leave.store_id} not found")
             if one_step_final:
                 existing_for_overlap = await self._leave_repo.list_by_employee(
                     principal.tenant_id, leave.employee_id
@@ -485,24 +590,6 @@ class ReviewLeaveRequestUseCase:
                     existing_requests=existing_for_overlap,
                     exclude_id=leave.id,
                 )
-            win_start = datetime(
-                leave.start_date.year, leave.start_date.month, leave.start_date.day, tzinfo=UTC
-            ) - timedelta(days=1)
-            win_end = datetime(
-                leave.end_date.year, leave.end_date.month, leave.end_date.day, tzinfo=UTC
-            ) + timedelta(days=2)
-            shifts = await self._shift_repo.list_by_employee_window(
-                principal.tenant_id,
-                leave.employee_id,
-                window_start_utc=win_start,
-                window_end_utc=win_end,
-            )
-            check_leave_published_shift_conflict(
-                start_date=leave.start_date,
-                end_date=leave.end_date,
-                store_timezone=store.timezone,
-                shifts=shifts,
-            )
             if leave.leave_type == LeaveType.VACATION:
                 existing = await self._leave_repo.list_by_employee(
                     principal.tenant_id, leave.employee_id
@@ -521,6 +608,16 @@ class ReviewLeaveRequestUseCase:
                     existing_requests=[r for r in existing if r.id != leave.id],
                     entitlements_by_year=entitlements_by_year,
                 )
+            overlapping_shifts = await _find_overlapping_shifts_for_leave(
+                tenant_id=principal.tenant_id,
+                employee_id=leave.employee_id,
+                primary_store_id=leave.store_id,
+                start_date=leave.start_date,
+                end_date=leave.end_date,
+                shift_repo=self._shift_repo,
+                store_repo=self._store_repo,
+                payroll_repo=self._payroll_repo,
+            )
 
         review_note = (
             validate_non_empty_text(cmd.review_note, field="review_note", max_length=300)
@@ -578,7 +675,14 @@ class ReviewLeaveRequestUseCase:
         saved = await self._leave_repo.update(updated)
         if saved is None:
             raise EntityNotFoundError(f"Leave request {cmd.leave_id} not found")
-        return saved
+        cancelled_count = 0
+        if target_status == LeaveStatus.APPROVED and overlapping_shifts:
+            cancelled_count = await _cancel_overlapping_shifts(
+                shift_repo=self._shift_repo,
+                shifts=overlapping_shifts,
+                now=now,
+            )
+        return LeaveApprovalResult(leave=saved, cancelled_shifts_count=cancelled_count)
 
 
 class CancelLeaveRequestUseCase:
@@ -1661,7 +1765,7 @@ class DirectAssignLeaveUseCase:
         cmd: DirectAssignLeaveCommand,
         *,
         now_utc: datetime,
-    ) -> LeaveRequest:
+    ) -> LeaveApprovalResult:
         if principal.role not in _LEAVE_REVIEW_ROLES:
             raise ForbiddenScopeError(
                 "Only owner, HR, or store_manager may directly assign leave"
@@ -1697,28 +1801,6 @@ class DirectAssignLeaveUseCase:
             end_date=cmd.end_date,
             existing_requests=existing,
         )
-        if self._shift_repo is not None and self._store_repo is not None:
-            store = await self._store_repo.get_by_id(principal.tenant_id, emp.primary_store_id)
-            if store is None:
-                raise EntityNotFoundError(f"Store {emp.primary_store_id} not found")
-            win_start = datetime(
-                cmd.start_date.year, cmd.start_date.month, cmd.start_date.day, tzinfo=UTC
-            ) - timedelta(days=1)
-            win_end = datetime(
-                cmd.end_date.year, cmd.end_date.month, cmd.end_date.day, tzinfo=UTC
-            ) + timedelta(days=2)
-            shifts = await self._shift_repo.list_by_employee_window(
-                principal.tenant_id,
-                emp.id,
-                window_start_utc=win_start,
-                window_end_utc=win_end,
-            )
-            check_leave_published_shift_conflict(
-                start_date=cmd.start_date,
-                end_date=cmd.end_date,
-                store_timezone=store.timezone,
-                shifts=shifts,
-            )
         if cmd.leave_type == LeaveType.VACATION:
             entitlements_by_year = await _load_entitlements_by_year(
                 self._entitlement_repo,
@@ -1740,6 +1822,19 @@ class DirectAssignLeaveUseCase:
             if cmd.reason.strip()
             else ""
         )
+
+        overlapping_shifts: list[Shift] = []
+        if self._shift_repo is not None and self._store_repo is not None:
+            overlapping_shifts = await _find_overlapping_shifts_for_leave(
+                tenant_id=principal.tenant_id,
+                employee_id=emp.id,
+                primary_store_id=emp.primary_store_id,
+                start_date=cmd.start_date,
+                end_date=cmd.end_date,
+                shift_repo=self._shift_repo,
+                store_repo=self._store_repo,
+                payroll_repo=self._payroll_repo,
+            )
         now = now_utc.astimezone(UTC)
         is_mgr = principal.role == UserRole.STORE_MANAGER
         leave = LeaveRequest(
@@ -1770,4 +1865,12 @@ class DirectAssignLeaveUseCase:
             created_at=now,
             updated_at=now,
         )
-        return await self._leave_repo.create(leave)
+        saved = await self._leave_repo.create(leave)
+        cancelled_count = 0
+        if self._shift_repo is not None and overlapping_shifts:
+            cancelled_count = await _cancel_overlapping_shifts(
+                shift_repo=self._shift_repo,
+                shifts=overlapping_shifts,
+                now=now,
+            )
+        return LeaveApprovalResult(leave=saved, cancelled_shifts_count=cancelled_count)

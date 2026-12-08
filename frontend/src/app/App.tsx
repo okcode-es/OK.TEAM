@@ -17,7 +17,6 @@ import {
   readKioskLockForSession,
 } from '@/features/attendance/kioskLock'
 import { KioskPage } from '@/features/attendance/KioskPage'
-import type { AttendanceNavigationIntent } from '@/features/attendance/AttendancePage'
 import { ClockStateProvider, useClockState } from '@/features/clock/ClockStateContext'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { DocumentsPage } from '@/features/documents/DocumentsPage'
@@ -33,6 +32,7 @@ import { StoresPage } from '@/features/stores/StoresPage'
 import {
   buildWorkspacePath,
   parseWorkspaceLocation,
+  type WorkspaceNavigationIntent,
 } from '@/lib/router'
 import { UnsavedChangesProvider } from '@/lib/UnsavedChangesContext'
 import { useConfirmUnsavedNavigation } from '@/lib/unsavedChanges'
@@ -122,7 +122,7 @@ function WorkspaceRouter() {
     null,
   )
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
-  const [navIntent, setNavIntent] = useState<AttendanceNavigationIntent | null>(
+  const [navIntent, setNavIntent] = useState<WorkspaceNavigationIntent | null>(
     null,
   )
   const [kioskLockVersion, setKioskLockVersion] = useState(0)
@@ -162,7 +162,7 @@ function WorkspaceRouter() {
 
   const handleNavigate = (
     next: NavSection,
-    intent?: AttendanceNavigationIntent,
+    intent?: WorkspaceNavigationIntent,
   ) => {
     if (isKioskLocked && next !== 'kiosk') {
       return

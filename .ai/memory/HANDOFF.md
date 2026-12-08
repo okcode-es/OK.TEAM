@@ -1,4 +1,52 @@
-# okTeam handoff — Localized Auth Errors, Free HR Pilot Live & Batch Scheduling
+# okTeam handoff — Admin Direct Leave Approval Workbench, PageHeader Refactor & Pilot
+
+## Admin Direct Pending Leave Approval Workbench & Deep-Link Intents (2026-12-08)
+
+- **Problem Fixed**: Clicking Admin Dashboard KPI buttons「待审批请假 · 待处理」or「待核验病假证明 · 待处理」navigated to `LeavesPage` with no intent, landing on the read-only `团队日历` Gantt tab; even after manually switching to `假期`, admins had to scroll past a 12-month single-employee calendar to find pending requests and filter them manually.
+- **Changes**:
+  - `frontend/src/lib/router.ts` & `frontend/src/app/App.tsx`: added `TimeManagementTab` (`'team' | 'approvals' | 'absences' | 'attendance'`), `LeaveApprovalQueueMode` (`'pending' | 'actionable' | 'missing_justificante'`), and `WorkspaceNavigationIntent` (`employeeId`, `localDate`, `leavesTab`, `leavesQueue`, `storeId`, `department`, `leaveId`).
+  - `frontend/src/features/leaves/PendingApprovalsPanel.tsx` (new): dedicated above-the-fold approval workbench for `owner`/`hr`/`store_manager` with segmented queues (`全部待审批`, role-aware `待我审批` for `store_manager`/`hr`, and `待补病假证明`), store/employee/department filters, desktop high-density table + zero-overflow mobile cards showing `<UserAvatar>`, employee code/store/dept, leave type + missing justificante badge, dates + natural days, stage badge, reason, inline 1-click approve (`批准`/`终审通过`), and `详情 / 驳回` / `上传 / 核验` Review Sheet trigger.
+  - `frontend/src/features/leaves/LeavesPage.tsx`: added the `待审批` (`approvals`) tab with live cross-year pending count badge (loaded via `GET /api/v1/leaves` without year restriction so counts match Admin Dashboard KPIs 100% across year boundaries), wired `initialIntent` consumption without mount-reset clobbering, auto-opened target `leaveId` in Detail & Review Sheet, added unified `'pending'` (`全部待审批`) option to `absences` status filter, and synced mutations across `loadData`, `loadApprovalQueue`, and `TeamCalendarGantt`.
+  - `frontend/src/features/leaves/TeamCalendarGantt.tsx`: added `refreshKey` and clickable leave bars (`onSelectLeaveId`) so managers can open the Review Sheet directly from the Team Calendar too.
+  - `frontend/src/features/dashboard/DashboardPage.tsx` & `frontend/src/features/payroll/PayrollPage.tsx`: wired Admin KPI「待审批请假」(`leavesTab: 'approvals', leavesQueue: 'pending'`, forwarding active store/department filters),「待核验病假证明」(`leavesQueue: 'missing_justificante'`), Employee-view Highlight pending leaves (`approvals`), Employee quick cards (`absences`), and Payroll `PENDING_LEAVE` blockers (`approvals` + `leaveId` auto-open).
+  - `frontend/src/i18n/locales/zh-CN.json` & `es-ES.json`: `1247/1247` keys in 100% parity.
+- **Verification**:
+  - i18n parity `1247/1247`, `.\scripts\quality-gate.ps1 -Scope frontend` (`tsc --noEmit` + `eslint` 0 errors / 0 warnings), `docker compose up -d --build --no-deps frontend` succeeded.
+  - Chrome DevTools E2E (`1440×900` & `390×844`, `zh-CN` & `es-ES`): verified Admin Dashboard「待审批请假 1 待处理」→ lands directly on `待审批 1` tab with pending employee row above the fold (`y = 372px`),「待核验病假证明 5 待处理」→ lands directly on `待补病假证明 5` queue (`5` rows), Review Drawer opens & real-time badge updates on withdrawal, `overflowX: 0`, `0` console errors.
+
+## Site-Wide PageHeader Hierarchy, Zero-Wrap & Data Consistency Refactor (2026-12-08)
+
+- **Shared Primitives**:
+  - `frontend/src/components/layout/PageHeader.tsx`: unified enterprise header with `min-w-0 flex-1` title column and `flex shrink-0 flex-nowrap items-center justify-end gap-2.5` right action area (strictly single-line at `>= sm` including `1280px` ES).
+  - `frontend/src/components/ui/action-menu.tsx` & `frontend/src/index.css`: reusable overflow action menu built on native `popover="auto"`, `focusgroup="menu nomemory"`, invoker commands (`commandfor`/`command="toggle-popover"` with `popovertarget` fallback), CSS Anchor Positioning (`position-area: block-end span-inline-start` + `position-try-fallbacks` + JS viewport fallback), and pure white `#FFFFFF` + `1px #E2E8F0` styling (zero `backdrop-blur`).
+- **Priority #1 — Time Management (`frontend/src/features/leaves/LeavesPage.tsx`)**:
+  - Moved `< 2026 >` year stepper out of header into the right end of the Tabs bar (`团队日历 | 假期 | 考勤记录`).
+  - Reordered header buttons left-to-right by importance with sole solid `#2563EB` primary button anchored far right: Admin sees `调整假期额度` (`outline`) → `更多操作` (`申请休假`) → `+ 为员工安排假期` (`#2563EB`); Employee sees only `+ 申请休假` (`#2563EB`); Accountant sees read-only header (0 buttons).
+  - Fixed left type-switcher contradiction (`全部类型` now sums `calendarData.type_counts` across all 6 leave types with explicit `天`/`d` unit, reconciling 100% with each type row).
+  - Upgraded vacation balance KPIs to 4 crisp white cards (`剩余可用天数`, `已批准天数`, `审批中天数`, `法定年假总额`) so `remaining + approved + pending = entitled`.
+  - Fixed subtitle raw operator (`>=30` → `≥ 30`).
+- **Site-Wide Audit & Fixes**:
+  - `SchedulePage.tsx`: moved actions out of crowded filter toolbar into `<PageHeader>` (`一键排班` → `更多操作(复制上周排班)` → `发布本周排班`).
+  - `PayrollPage.tsx`: moved actions out of filter toolbar into `<PageHeader>` and fixed primary-button-far-right inversion (open: `导出 CSV` left → `月度关账` `#2563EB` far right; closed: `重开当月` left → `导出 CSV` `#2563EB` far right); kept store/month/NIE-NAF toggle in toolbar.
+  - `DocumentsPage.tsx`: moved `+ 上传合规文档` out of filter toolbar into `<PageHeader>` far right; replaced `<=60` / `<= 10 MB` with `≤ 60` / `≤ 10 MB`.
+  - `EmployeesPage.tsx`: migrated to `<PageHeader>` with `更多操作(批量导入 / 导出 CSV)` → `+ 新建员工` (`#2563EB`); read-only non-employees see `导出 CSV` outline; employees see 0 buttons.
+  - `AnnouncementsPage.tsx`: migrated to `<PageHeader>` and unified `+ 发布公告` from `bg-slate-900` to brand cobalt `#2563EB`.
+  - `StoresPage.tsx`, `MembersPage.tsx`, `OrganizationSettingsPage.tsx`, `ReportsPage.tsx` (removed extraneous `<h1>` icon), `AttendancePage.tsx` (upgraded hand-rolled menu to `<ActionMenu>`), `DashboardPage.tsx` (moved Store/Dept filters below greeting header; added `pending_days` note to employee vacation card), `ProfileLeavesTab.tsx` (enforced `flex-nowrap` & white `#E2E8F0` KPI cards).
+  - `zh-CN.json` & `es-ES.json`: `1223/1223` keys in 100% parity; 0 remaining raw `>=`/`<=`/`!=` operators in UI copy.
+- **Verification**:
+  - `.\scripts\quality-gate.ps1 -Scope frontend` (`tsc --noEmit` + `eslint` 0 errors / 0 warnings), `docker compose up -d --build --no-deps frontend`, and `1280×900` Chrome DevTools audit across all 11 pages in `es-ES` + `zh-CN` (Admin & Employee): `overflowX: 0`, `singleRowHeader: true`, `primaryIsFarRight: true`, `0` console errors.
+
+## Leave Approval Auto-Cancels Overlapping Shifts (2026-12-08)
+
+- **Bug Fixed**: Approving a leave request (or directly assigning leave) for an employee who already had published shifts on those dates failed with `409 SHIFT_CONFLICT` ("排班时间与该员工现有班次冲突，请调整时段。"), forcing managers to manually delete each shift before approving vacation.
+- **Changes**:
+  - `backend/app/domain/leaves.py`: replaced `check_leave_published_shift_conflict` with pure stdlib `find_leave_overlapping_shifts(...)` covering all active shifts (`published` and `draft`, respecting per-store timezones via `shift_local_dates`).
+  - `backend/app/application/leaves.py`: added `LeaveApprovalResult`, `_find_overlapping_shifts_for_leave(...)` (resolving cross-store timezones and checking closed payroll months on other stores before mutating), and `_cancel_overlapping_shifts(...)` (soft-cancelling shifts with `status=ShiftStatus.CANCELLED`, `deleted_at=now`, `updated_at=now` to preserve 4-year audit retention). Updated `ReviewLeaveRequestUseCase` (on `target_status == LeaveStatus.APPROVED` only; stage-1 manager endorsement, rejections, and validation failures leave shifts untouched) and `DirectAssignLeaveUseCase` to run all validations first and then atomically cancel overlapping shifts in the same transaction.
+  - `backend/app/interfaces/api/leaves.py`: added `auto_cancelled_shifts_count: int = 0` to `LeaveRequestResponse` and populated it on `POST /api/v1/leaves/{leave_id}/review` and `POST /api/v1/leaves/assign`; synced `contracts/openapi.json` & `frontend/src/api/generated/schema.d.ts` via `.\scripts\sync-contracts.ps1`.
+  - `frontend/src/features/leaves/LeavesPage.tsx`, `AssignLeaveSheet.tsx`, `frontend/src/i18n/locales/{zh-CN,es-ES}.json`: updated leave detail/assign drawer descriptions and added bilingual `toast.success` notifications reporting how many overlapping shifts were automatically cancelled (`1215/1215` i18n keys in parity).
+  - `backend/tests/test_phase4_scheduling_leaves_docs.py`, `test_phase5g_hr_leaves_and_breaks.py`, `test_wave1_b3_leave_onestep.py`: updated and added tests covering two-stage approval, one-step approval, direct assignment, published + draft shift cancellation, non-overlapping shift preservation, stage-1 endorsement preservation, rejection preservation, and validation-failure atomicity.
+- **Verification**:
+  - `.\scripts\sync-contracts.ps1`, i18n parity `1215/1215`, `.\scripts\quality-gate.ps1 -Scope all` (domain purity 17 files, ruff, mypy 67 files, `157 passed`, `tsc --noEmit`, `eslint` 0 errors/warnings), and `cd frontend; npm run build` all passed.
 
 ## Localized Login & Supabase Auth Error Handling (2026-12-08)
 

@@ -99,6 +99,7 @@
     "subtitle": "Gestione cada centro con su zona horaria IANA para evitar errores de cambio horario (DST).",
     "searchPlaceholder": "Filtrar por nombre, código o ciudad...",
     "addButton": "Nuevo centro",
+    "tenantBreakPolicyButton": "Regla de descanso empresa",
     "count": "{{count}} centros",
     "readOnlyHint": "Su rol solo permite consultar los centros asignados.",
     "empty": "Todavía no hay centros de trabajo registrados.",
@@ -192,6 +193,7 @@
     "filterStore": "Todos los centros",
     "filterStatus": "Todos los estados",
     "addButton": "Nuevo empleado",
+    "exportCsv": "Exportar CSV",
     "count": "{{count}} empleados",
     "filteredCount": "Se muestran {{shown}} de {{total}} empleados",
     "readOnlyHint": "Su rol solo permite consultar fichas enmascaradas de su alcance.",
@@ -234,8 +236,8 @@
       "hireDate": "Fecha de alta",
       "contractType": "Tipo de contrato",
       "scheduleType": "Tipo de jornada",
-      "weeklyHours": "Horas semanales (<= 40 h)",
-      "vacationDays": "Vacaciones anuales (>= 30 días nat.)",
+      "weeklyHours": "Horas semanales (≤ 40 h)",
+      "vacationDays": "Vacaciones anuales (≥ 30 días nat.)",
       "nieDni": "NIE / DNI (cifrado AES-256-GCM)",
       "iban": "IBAN nómina (cifrado)",
       "naf": "NAF Seguridad Social 12 dígitos (cifrado)",
@@ -486,7 +488,7 @@
       "MISSING_CONTINUOUS_BREAK": "Falta pausa obligatoria en jornada continua (Art. 34.4 ET)",
       "WEEKLY_OVERTIME": "Exceso de jornada semanal (Art. 34.1 ET)",
       "PART_TIME_OVERTIME_PROHIBITED": "Horas extra prohibidas a tiempo parcial (Art. 12.4.c ET)",
-      "ANNUAL_OVERTIME_WARNING": "Aviso: horas extra anuales >= 60 h (Art. 35.2 ET)",
+      "ANNUAL_OVERTIME_WARNING": "Aviso: horas extra anuales ≥ 60 h (Art. 35.2 ET)",
       "ANNUAL_OVERTIME_EXCEEDED": "Límite anual de 80 h extra superado (Art. 35.2 ET)"
     },
     "drawer": {
@@ -740,12 +742,42 @@
   },
   "leaves": {
     "title": "Vacaciones y bajas",
-    "subtitle": "Control de vacaciones anuales (>= 30 días naturales, Art. 38 ET), bajas médicas y permisos retribuidos.",
+    "subtitle": "Control de vacaciones anuales (≥ 30 días naturales, Art. 38 ET), bajas médicas y permisos retribuidos.",
     "readOnlyHint": "Su rol es de solo lectura para solicitudes y saldos.",
     "yearLabel": "Año",
     "employeeLabel": "Empleado",
     "allStores": "Todos los centros",
     "allStatuses": "Todos los estados",
+    "allPendingStatuses": "Todas las pendientes",
+    "tabs": {
+      "approvals": "Pendientes"
+    },
+    "approvals": {
+      "queueGroupLabel": "Vistas de aprobación",
+      "queues": {
+        "pending": "Todas pendientes",
+        "actionable": "Para mi firma",
+        "missingJustificante": "Sin justificante"
+      },
+      "actionsColumn": "Acción",
+      "quickApprove": "Aprobar",
+      "quickFinalApprove": "Aprobación final",
+      "reviewAction": "Revisar",
+      "verifyJustificanteAction": "Subir / verificar",
+      "viewDetailAction": "Ver detalle",
+      "missingProofBadge": "Sin justificante",
+      "waitingManager": "Pendiente del encargado de tienda",
+      "waitingHr": "Pendiente de aprobación final RR. HH.",
+      "departmentChip": "Dpto.: {{department}}",
+      "emptyTitle": "No hay solicitudes pendientes",
+      "emptyDesc": "Todas las solicitudes del equipo están al día. Puede consultar el histórico o los saldos en «Ausencia».",
+      "emptyJustificanteTitle": "Sin justificantes pendientes",
+      "emptyJustificanteDesc": "Todas las bajas médicas y consultas tienen su justificante adjunto.",
+      "emptyFilteredTitle": "Sin resultados con estos filtros",
+      "emptyFilteredDesc": "Limpie los filtros de centro, departamento o empleado para ver todas las pendientes.",
+      "resetFilters": "Limpiar filtros",
+      "viewAllHistory": "Ver histórico completo"
+    },
     "newRequest": "Nueva solicitud",
     "empty": "No hay solicitudes para los filtros seleccionados.",
     "count": "{{count}} solicitudes",
@@ -767,8 +799,15 @@
     },
     "prevYear": "Año anterior",
     "nextYear": "Año siguiente",
-    "typeSwitcherTitle": "Tipos de ausencia",
+    "typeSwitcherTitle": "Tipos de ausencia (días)",
+    "typeCountDays": "{{count}} d",
     "allTypes": "Todos",
+    "actions": {
+      "adjustEntitlement": "Ajustar saldo",
+      "adjustEntitlementTitle": "Ajustar saldo de vacaciones",
+      "requestLeave": "Solicitar ausencia",
+      "assignLeave": "Asignar ausencia"
+    },
     "annualCalendarTitle": "Calendario anual {{year}} y festivos en España",
     "legend": {
       "approved": "Aprobada",
@@ -835,7 +874,7 @@
     },
     "detailDrawer": {
       "title": "Detalle de la solicitud",
-      "description": "Antes de aprobar se verifica que no haya conflicto con turnos publicados.",
+      "description": "Al aprobar la ausencia, el sistema cancelará automáticamente los turnos existentes en esas fechas.",
       "employee": "Empleado",
       "type": "Tipo",
       "dates": "Fechas",
@@ -862,11 +901,19 @@
         "skipped": "Omitido",
         "pendingPrev": "Esperando paso 1"
       }
+    },
+    "toast": {
+      "approved": "Solicitud aprobada.",
+      "approvedWithCancelledShifts": "Solicitud aprobada. Se cancelaron automáticamente {{count}} turnos en esas fechas.",
+      "managerApproved": "Aprobación de tienda registrada; enviada a RR. HH.",
+      "rejected": "Solicitud rechazada.",
+      "assigned": "Ausencia asignada y aprobada.",
+      "assignedWithCancelledShifts": "Ausencia asignada. Se cancelaron automáticamente {{count}} turnos en esas fechas."
     }
   },
   "documents": {
     "title": "Documentos y acuses SHA-256",
-    "subtitle": "Almacenamiento privado con enlaces firmados de <= 60 s y acuse de recibo electrónico inmutable con huella SHA-256.",
+    "subtitle": "Almacenamiento privado con enlaces firmados de ≤ 60 s y acuse de recibo electrónico inmutable con huella SHA-256.",
     "allCategories": "Todas las categorías",
     "signatureFilterAll": "Todos los estados de firma",
     "signatureFilterRequired": "Requiere acuse",
@@ -899,7 +946,7 @@
     },
     "uploadDrawer": {
       "title": "Subir documento privado",
-      "description": "Solo PDF / JPG / PNG / WEBP (<= 10 MB). El servidor valida la firma binaria y calcula el hash SHA-256.",
+      "description": "Solo PDF / JPG / PNG / WEBP (≤ 10 MB). El servidor valida la firma binaria y calcula el hash SHA-256.",
       "file": "Archivo",
       "fileHint": "PDF, JPG, PNG o WEBP, máximo 10 MB",
       "fileRequired": "Seleccione un archivo para subir.",
@@ -1084,6 +1131,7 @@
     "error": "No se pudo completar la operación.",
     "cancel": "Cancelar",
     "close": "Cerrar",
+    "moreActions": "Más",
     "allEmployees": "Todos los empleados",
     "selectEmployee": "Seleccionar empleado",
     "searchEmployeePlaceholder": "Buscar por nombre o código...",

@@ -44,7 +44,8 @@ import type {
   WorkScheduleType,
 } from '@/api/types'
 import type { NavSection } from '@/components/layout/AppShell'
-import type { AttendanceNavigationIntent } from '@/features/attendance/AttendancePage'
+import { PageHeader } from '@/components/layout/PageHeader'
+import type { WorkspaceNavigationIntent } from '@/lib/router'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -173,7 +174,7 @@ function previewToRow(
 interface PayrollPageProps {
   onNavigate?: (
     section: NavSection,
-    intent?: AttendanceNavigationIntent,
+    intent?: WorkspaceNavigationIntent,
   ) => void
 }
 
@@ -685,17 +686,96 @@ export function PayrollPage({ onNavigate }: PayrollPageProps) {
     getCoreRowModel: getCoreRowModel(),
   })
 
+  const headerActions = (() => {
+    if (!canCloseOrReopen && !canExportCsv) return undefined
+
+    if (isClosed) {
+      return (
+        <>
+          {canCloseOrReopen && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setReopenReason('')
+                setReopenError(null)
+                setReopenOpen(true)
+              }}
+              className="whitespace-nowrap border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+            >
+              <RotateCcw className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              {t('payroll.actions.reopenMonth')}
+            </Button>
+          )}
+          {canExportCsv && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={exportingCsv}
+              onClick={() => void handleExportCsv()}
+              className="whitespace-nowrap bg-[#2563EB] text-white hover:bg-blue-700"
+            >
+              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+              {exportingCsv
+                ? t('payroll.actions.exporting')
+                : t('payroll.actions.exportCsv')}
+            </Button>
+          )}
+        </>
+      )
+    }
+
+    return (
+      <>
+        {canExportCsv && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!isClosed || exportingCsv}
+            onClick={() => void handleExportCsv()}
+            className="whitespace-nowrap border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            {exportingCsv
+              ? t('payroll.actions.exporting')
+              : t('payroll.actions.exportCsv')}
+          </Button>
+        )}
+        {canCloseOrReopen && (
+          <Button
+            type="button"
+            size="sm"
+            className="whitespace-nowrap bg-[#2563EB] text-white hover:bg-blue-700"
+            disabled={
+              loading ||
+              closingSubmitting ||
+              !preview?.can_close ||
+              isClosed
+            }
+            onClick={() => setCloseConfirmOpen(true)}
+          >
+            <Lock className="h-4 w-4" aria-hidden="true" />
+            {closingSubmitting
+              ? t('payroll.actions.closing')
+              : t('payroll.actions.closeMonth')}
+          </Button>
+        )}
+      </>
+    )
+  })()
+
   return (
     <div className="min-w-0 space-y-6">
       {/* Header */}
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          {t('payroll.title')}
-        </h1>
-        <p className="text-sm leading-relaxed text-slate-600">{t('payroll.subtitle')}</p>
-      </div>
+      <PageHeader
+        title={t('payroll.title')}
+        subtitle={t('payroll.subtitle')}
+        actions={headerActions}
+      />
 
-      {/* Compact Top Toolbar */}
+      {/* Compact Filter Toolbar */}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/55 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Select
@@ -733,71 +813,21 @@ export function PayrollPage({ onNavigate }: PayrollPageProps) {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {canCloseOrReopen && (
-            <Button
-              type="button"
-              size="sm"
-              className="bg-[#2563EB] text-white hover:bg-blue-700"
-              disabled={
-                loading ||
-                closingSubmitting ||
-                !preview?.can_close ||
-                isClosed
+        {canExportCsv && (
+          <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 select-none">
+            <Checkbox
+              id="payroll-export-full-id"
+              checked={includeFullIdentifiers}
+              disabled={!isClosed || exportingCsv}
+              onCheckedChange={(checked) =>
+                setIncludeFullIdentifiers(checked === true)
               }
-              onClick={() => setCloseConfirmOpen(true)}
-            >
-              <Lock className="h-4 w-4" aria-hidden="true" />
-              {closingSubmitting
-                ? t('payroll.actions.closing')
-                : t('payroll.actions.closeMonth')}
-            </Button>
-          )}
-
-          {canExportCsv && (
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 select-none">
-                <Checkbox
-                  id="payroll-export-full-id"
-                  checked={includeFullIdentifiers}
-                  disabled={!isClosed || exportingCsv}
-                  onCheckedChange={(checked) =>
-                    setIncludeFullIdentifiers(checked === true)
-                  }
-                />
-                <span>{t('payroll.actions.includeFullIdentifiers')}</span>
-              </label>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!isClosed || exportingCsv}
-                onClick={() => void handleExportCsv()}
-              >
-                <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-                {exportingCsv
-                  ? t('payroll.actions.exporting')
-                  : t('payroll.actions.exportCsv')}
-              </Button>
-            </div>
-          )}
-
-          {canCloseOrReopen && isClosed && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setReopenReason('')
-                setReopenError(null)
-                setReopenOpen(true)
-              }}
-            >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              {t('payroll.actions.reopenMonth')}
-            </Button>
-          )}
-        </div>
+            />
+            <span className="whitespace-nowrap">
+              {t('payroll.actions.includeFullIdentifiers')}
+            </span>
+          </label>
+        )}
       </div>
 
       {/* Recent Closings Strip */}
@@ -1112,6 +1142,13 @@ export function PayrollPage({ onNavigate }: PayrollPageProps) {
                         onNavigate(targetSection, {
                           employeeId: blocker.employee_id,
                           localDate: blocker.local_date,
+                          ...(blocker.code === 'PENDING_LEAVE'
+                            ? {
+                                leavesTab: 'approvals',
+                                leavesQueue: 'pending',
+                                leaveId: blocker.reference_id,
+                              }
+                            : {}),
                         })
                       }
                       className="inline-flex shrink-0 items-center gap-1 self-start rounded-md px-2 py-1 text-xs font-medium text-[#2563EB] transition-colors hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none sm:self-center"

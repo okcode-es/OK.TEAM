@@ -30,6 +30,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { isImeComposing } from '@/lib/ime'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 interface AssignLeaveSheetProps {
@@ -166,6 +167,16 @@ export function AssignLeaveSheet({
         }
       }
 
+      const cancelledShifts = res.data.auto_cancelled_shifts_count ?? 0
+      if (cancelledShifts > 0) {
+        toast.success(
+          t('leaves.toast.assignedWithCancelledShifts', {
+            count: cancelledShifts,
+          }),
+        )
+      } else {
+        toast.success(t('leaves.toast.assigned'))
+      }
       onOpenChange(false)
       await onSuccess?.()
     } catch (err) {
@@ -188,8 +199,8 @@ export function AssignLeaveSheet({
           </SheetTitle>
           <SheetDescription>
             {isEs
-              ? 'El registro quedará aprobado directamente y descontará saldo si corresponde.'
-              : '由管理员/HR/店长直接为员工排定休假或登记病假，提交后立即生效。'}
+              ? 'El registro quedará aprobado directamente, descontará saldo si corresponde y cancelará automáticamente los turnos en esas fechas.'
+              : '由管理员/HR/店长直接为员工排定休假或登记病假，提交后立即生效并自动取消休假日期内的既有排班。'}
           </SheetDescription>
         </SheetHeader>
 

@@ -229,12 +229,90 @@ def test_one_step_approve_blocked_by_overlap_409(tmp_path: Path, actor: str) -> 
 
 
 @pytest.mark.parametrize("actor", ["hr_id", "owner_id"])
-def test_one_step_approve_blocked_by_published_shift_409(tmp_path: Path, actor: str) -> None:
+def test_one_step_approve_auto_cancels_overlapping_shifts(tmp_path: Path, actor: str) -> None:
     env = _env(tmp_path)
     emp = env["emp1"]
+    published_in_id = uuid4()
+    draft_in_id = uuid4()
+    outside_id = uuid4()
+    env["shift_repo"].shifts.extend(
+        [
+            Shift(
+                id=published_in_id,
+                tenant_id=env["tenant_id"],
+                store_id=emp.primary_store_id,
+                employee_id=emp.id,
+                start_at_utc=datetime(2026, 12, 11, 9, 0, tzinfo=UTC),
+                end_at_utc=datetime(2026, 12, 11, 16, 0, tzinfo=UTC),
+                planned_break_minutes=30,
+                status=ShiftStatus.PUBLISHED,
+                notes="",
+                created_by_user_id=env["hr_id"],
+                published_by_user_id=env["hr_id"],
+                published_at_utc=_NOW,
+                retention_until=_NOW + timedelta(days=1460),
+                created_at=_NOW,
+                updated_at=_NOW,
+            ),
+            Shift(
+                id=draft_in_id,
+                tenant_id=env["tenant_id"],
+                store_id=emp.primary_store_id,
+                employee_id=emp.id,
+                start_at_utc=datetime(2026, 12, 12, 9, 0, tzinfo=UTC),
+                end_at_utc=datetime(2026, 12, 12, 16, 0, tzinfo=UTC),
+                planned_break_minutes=30,
+                status=ShiftStatus.DRAFT,
+                notes="",
+                created_by_user_id=env["hr_id"],
+                published_by_user_id=None,
+                published_at_utc=None,
+                retention_until=_NOW + timedelta(days=1460),
+                created_at=_NOW,
+                updated_at=_NOW,
+            ),
+            Shift(
+                id=outside_id,
+                tenant_id=env["tenant_id"],
+                store_id=emp.primary_store_id,
+                employee_id=emp.id,
+                start_at_utc=datetime(2026, 12, 15, 9, 0, tzinfo=UTC),
+                end_at_utc=datetime(2026, 12, 15, 16, 0, tzinfo=UTC),
+                planned_break_minutes=30,
+                status=ShiftStatus.PUBLISHED,
+                notes="",
+                created_by_user_id=env["hr_id"],
+                published_by_user_id=env["hr_id"],
+                published_at_utc=_NOW,
+                retention_until=_NOW + timedelta(days=1460),
+                created_at=_NOW,
+                updated_at=_NOW,
+            ),
+        ]
+    )
+    leave = _seed_leave(env, start=date(2026, 12, 10), end=date(2026, 12, 12))
+
+    res = _review(env, leave, env[actor], approve=True)
+    assert res.status_code == 200
+    assert res.json()["status"] == "approved"
+    assert res.json()["auto_cancelled_shifts_count"] == 2
+    assert _stored(env, leave.id).status == LeaveStatus.APPROVED
+    shifts_by_id = {s.id: s for s in env["shift_repo"].shifts}
+    assert shifts_by_id[published_in_id].status == ShiftStatus.CANCELLED
+    assert shifts_by_id[published_in_id].deleted_at is not None
+    assert shifts_by_id[draft_in_id].status == ShiftStatus.CANCELLED
+    assert shifts_by_id[draft_in_id].deleted_at is not None
+    assert shifts_by_id[outside_id].status == ShiftStatus.PUBLISHED
+    assert shifts_by_id[outside_id].deleted_at is None
+
+
+def test_one_step_reject_and_failed_approval_preserve_overlapping_shifts(tmp_path: Path) -> None:
+    env = _env(tmp_path)
+    emp = env["emp1"]
+    shift_id = uuid4()
     env["shift_repo"].shifts.append(
         Shift(
-            id=uuid4(),
+            id=shift_id,
             tenant_id=env["tenant_id"],
             store_id=emp.primary_store_id,
             employee_id=emp.id,
@@ -251,12 +329,24 @@ def test_one_step_approve_blocked_by_published_shift_409(tmp_path: Path, actor: 
             updated_at=_NOW,
         )
     )
-    leave = _seed_leave(env, start=date(2026, 12, 10), end=date(2026, 12, 12))
+    # 31 natural days exceeds 30-day balance -> 422 must NOT cancel the overlapping shift
+    too_long = _seed_leave(
+        env,
+        start=date(2026, 12, 1),
+        end=date(2026, 12, 31),
+        leave_type=LeaveType.VACATION,
+    )
+    failed = _review(env, too_long, env["owner_id"], approve=True)
+    assert failed.status_code == 422
+    assert env["shift_repo"].shifts[0].status == ShiftStatus.PUBLISHED
+    assert env["shift_repo"].shifts[0].deleted_at is None
 
-    res = _review(env, leave, env[actor], approve=True)
-    assert res.status_code == 409
-    assert res.json()["error_code"] == "SHIFT_CONFLICT"
-    assert _stored(env, leave.id).status == LeaveStatus.PENDING_MANAGER
+    # Rejecting must NOT cancel the overlapping shift
+    rej = _review(env, too_long, env["owner_id"], approve=False)
+    assert rej.status_code == 200
+    assert rej.json()["auto_cancelled_shifts_count"] == 0
+    assert env["shift_repo"].shifts[0].status == ShiftStatus.PUBLISHED
+    assert env["shift_repo"].shifts[0].deleted_at is None
 
 
 @pytest.mark.parametrize("actor", ["hr_id", "owner_id"])

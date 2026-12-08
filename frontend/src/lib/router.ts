@@ -1,5 +1,22 @@
 import type { NavSection } from '@/components/layout/AppShell'
 
+export type TimeManagementTab = 'team' | 'approvals' | 'absences' | 'attendance'
+
+export type LeaveApprovalQueueMode =
+  | 'pending'
+  | 'actionable'
+  | 'missing_justificante'
+
+export interface WorkspaceNavigationIntent {
+  employeeId?: string | null
+  localDate?: string | null
+  leavesTab?: TimeManagementTab
+  leavesQueue?: LeaveApprovalQueueMode
+  storeId?: string | null
+  department?: string | null
+  leaveId?: string | null
+}
+
 export interface WorkspaceRoute {
   section: NavSection
   employeeId: string | null

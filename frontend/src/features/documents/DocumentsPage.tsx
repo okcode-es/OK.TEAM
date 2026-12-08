@@ -28,6 +28,7 @@ import type {
   EmployeeResponse,
   StoreResponse,
 } from '@/api/types'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -503,14 +504,25 @@ export function DocumentsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          {t('documents.title')}
-        </h1>
-        <p className="text-sm leading-relaxed text-slate-600">{t('documents.subtitle')}</p>
-      </div>
+      <PageHeader
+        title={t('documents.title')}
+        subtitle={t('documents.subtitle')}
+        actions={
+          canUpload ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleOpenUpload}
+              className="whitespace-nowrap bg-[#2563EB] text-white hover:bg-blue-700"
+            >
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              {t('documents.uploadButton')}
+            </Button>
+          ) : undefined
+        }
+      />
 
-      {/* Compact Toolbar */}
+      {/* Compact Filter Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/55 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2">
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
@@ -558,13 +570,6 @@ export function DocumentsPage() {
             {t('documents.count', { count: items.length })}
           </span>
         </div>
-
-        {canUpload && (
-          <Button type="button" size="sm" onClick={handleOpenUpload}>
-            <Upload className="h-4 w-4" aria-hidden="true" />
-            {t('documents.uploadButton')}
-          </Button>
-        )}
       </div>
 
       {errorBanner && (

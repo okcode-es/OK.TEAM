@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { apiClient, extractApiError } from '@/api/client'
 import type { TenantResponse } from '@/api/types'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -107,12 +108,10 @@ export function OrganizationSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          {t('organization.title')}
-        </h1>
-        <p className="text-sm leading-relaxed text-slate-600">{t('organization.subtitle')}</p>
-      </div>
+      <PageHeader
+        title={t('organization.title')}
+        subtitle={t('organization.subtitle')}
+      />
 
       {!isOwner && (
         <div className="rounded-md border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-600">

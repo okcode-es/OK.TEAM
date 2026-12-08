@@ -42,6 +42,8 @@ import type {
   WorkScheduleType,
 } from '@/api/types'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { ActionMenu } from '@/components/ui/action-menu'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -653,56 +655,58 @@ export function EmployeesPage({
   return (
     <div className="space-y-6">
       {/* Header + Primary Tabs */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {isEs ? 'Organización' : '组织与员工'}
-          </h1>
-          <p className="mt-1 text-sm leading-relaxed text-slate-600">
-            {primaryTab === 'org' || isEmployeeRole
-              ? t('orgChart.subtitle')
-              : t('employees.subtitle')}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {!isEmployeeRole && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleExportCsv}
-              className="bg-white"
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              {isEs ? 'Exportar CSV' : '导出 CSV'}
-            </Button>
-          )}
-          {canManage && (
+      <PageHeader
+        title={isEs ? 'Organización' : '组织与员工'}
+        subtitle={
+          primaryTab === 'org' || isEmployeeRole
+            ? t('orgChart.subtitle')
+            : t('employees.subtitle')
+        }
+        actions={
+          canManage ? (
             <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setBulkImportOpen(true)}
-                className="bg-white"
-              >
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                {t('employees.bulkImport.button')}
-              </Button>
+              <ActionMenu
+                label={t('common.moreActions')}
+                ariaLabel={t('common.moreActions')}
+                items={[
+                  {
+                    id: 'bulk-import',
+                    label: t('employees.bulkImport.button'),
+                    icon: Upload,
+                    onSelect: () => setBulkImportOpen(true),
+                  },
+                  {
+                    id: 'export-csv',
+                    label: t('employees.exportCsv'),
+                    icon: Download,
+                    onSelect: handleExportCsv,
+                  },
+                ]}
+              />
               <Button
                 type="button"
                 size="sm"
                 onClick={openCreateDrawer}
-                className="bg-[#2563EB] text-white hover:bg-blue-700"
+                className="whitespace-nowrap bg-[#2563EB] text-white hover:bg-blue-700"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 {t('employees.addButton')}
               </Button>
             </>
-          )}
-        </div>
-      </div>
+          ) : !isEmployeeRole ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              className="whitespace-nowrap border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+            >
+              <Download className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              {t('employees.exportCsv')}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* Top Primary Tabs: Personal | Organigrama */}
       <div

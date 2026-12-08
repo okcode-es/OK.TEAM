@@ -35,6 +35,7 @@ import type {
 import { EmptyState } from '@/components/common/EmptyState'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import type { NavSection } from '@/components/layout/AppShell'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -61,12 +62,13 @@ import { HolidayListCard } from '@/features/dashboard/HolidayListCard'
 import { translateDashboardNotification } from '@/features/dashboard/notificationTranslator'
 import { WorkRingClockCard } from '@/features/dashboard/WorkRingClockCard'
 import { formatUtcDateTime } from '@/lib/ime'
+import type { WorkspaceNavigationIntent } from '@/lib/router'
 import { capitalizeFirstLetter, formatIsoDateLocale } from '@/lib/spain'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 interface DashboardPageProps {
-  onNavigate: (section: NavSection) => void
+  onNavigate: (section: NavSection, intent?: WorkspaceNavigationIntent) => void
   onOpenEmployeeProfile?: (employeeId: string) => void
 }
 
@@ -511,68 +513,14 @@ export function DashboardPage({
 
   return (
     <div className="space-y-6">
-      {/* Top Greeting Header + Inline Admin Filters & View Switcher */}
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-        <div className="space-y-1">
-          <div className="text-xs font-medium text-slate-500 tabular-nums">
-            {todayFormatted}
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {getGreeting(isEs, userDisplayName)}
-          </h1>
-        </div>
-
-        {!isEmployeeRole && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            {viewMode === 'admin' && (
-              <>
-                <Select value={storeFilter} onValueChange={setStoreFilter}>
-                  <SelectTrigger
-                    aria-label={t('dashboard.allStores')}
-                    className="h-9 min-w-[140px] flex-1 rounded-xl border-slate-200/75 bg-white text-xs text-slate-700 shadow-[0_1px_4px_rgba(15,23,42,0.03)] sm:w-auto sm:max-w-[200px] sm:flex-none"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">
-                      {t('dashboard.allStores')}
-                    </SelectItem>
-                    {stores.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.code} · {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <Select
-                  value={departmentFilter}
-                  onValueChange={setDepartmentFilter}
-                >
-                  <SelectTrigger
-                    aria-label={
-                      isEs ? 'Todos los departamentos' : '全部部门'
-                    }
-                    className="h-9 min-w-[140px] flex-1 rounded-xl border-slate-200/75 bg-white text-xs text-slate-700 shadow-[0_1px_4px_rgba(15,23,42,0.03)] sm:w-auto sm:max-w-[200px] sm:flex-none"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">
-                      {isEs ? 'Todos los departamentos' : '全部部门'}
-                    </SelectItem>
-                    {(adminData?.available_departments ?? []).map((dept) => (
-                      <SelectItem key={dept} value={dept}>
-                        {dept}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </>
-            )}
-
+      {/* Top Greeting Header (only view switcher on right; filters live below) */}
+      <PageHeader
+        eyebrow={todayFormatted}
+        title={getGreeting(isEs, userDisplayName)}
+        actions={
+          !isEmployeeRole ? (
             <div
-              className="inline-flex h-9 items-center rounded-xl border border-slate-200/75 bg-white p-1 shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
+              className="inline-flex h-9 shrink-0 flex-nowrap items-center rounded-xl border border-slate-200 bg-white p-1"
               role="group"
               aria-label={t('dashboard.viewSwitchLabel')}
             >
@@ -580,7 +528,7 @@ export function DashboardPage({
                 type="button"
                 onClick={() => setViewMode('admin')}
                 className={cn(
-                  'h-7 rounded-lg px-3 text-xs font-medium transition-colors',
+                  'h-7 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors',
                   viewMode === 'admin'
                     ? 'bg-[#2563EB] text-white'
                     : 'text-slate-600 hover:text-slate-900',
@@ -592,7 +540,7 @@ export function DashboardPage({
                 type="button"
                 onClick={() => setViewMode('employee')}
                 className={cn(
-                  'h-7 rounded-lg px-3 text-xs font-medium transition-colors',
+                  'h-7 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors',
                   viewMode === 'employee'
                     ? 'bg-[#2563EB] text-white'
                     : 'text-slate-600 hover:text-slate-900',
@@ -601,13 +549,58 @@ export function DashboardPage({
                 {t('dashboard.views.employee')}
               </button>
             </div>
-          </div>
-        )}
-      </div>
+          ) : undefined
+        }
+      />
 
       {/* ADMIN VIEW */}
       {viewMode === 'admin' && !isEmployeeRole && (
         <div className="space-y-6">
+          {/* Compact Filter Strip below Header */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Select value={storeFilter} onValueChange={setStoreFilter}>
+              <SelectTrigger
+                aria-label={t('dashboard.allStores')}
+                className="h-9 min-w-[160px] rounded-lg border-slate-200 bg-white text-xs text-slate-700 sm:w-auto sm:max-w-[220px]"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">
+                  {t('dashboard.allStores')}
+                </SelectItem>
+                {stores.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.code} · {s.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={departmentFilter}
+              onValueChange={setDepartmentFilter}
+            >
+              <SelectTrigger
+                aria-label={
+                  isEs ? 'Todos los departamentos' : '全部部门'
+                }
+                className="h-9 min-w-[160px] rounded-lg border-slate-200 bg-white text-xs text-slate-700 sm:w-auto sm:max-w-[220px]"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">
+                  {isEs ? 'Todos los departamentos' : '全部部门'}
+                </SelectItem>
+                {(adminData?.available_departments ?? []).map((dept) => (
+                  <SelectItem key={dept} value={dept}>
+                    {dept}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           {/* 3 Top Compact KPI Strip */}
           <div className="grid grid-cols-1 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/55 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             {[
@@ -618,7 +611,14 @@ export function DashboardPage({
                 icon: CalendarClock,
                 dotClass: 'bg-amber-500',
                 alertLabel: isEs ? 'Pendiente' : '待处理',
-                onClick: () => onNavigate('leaves'),
+                onClick: () =>
+                  onNavigate('leaves', {
+                    leavesTab: 'approvals',
+                    leavesQueue: 'pending',
+                    storeId: storeFilter !== 'all' ? storeFilter : null,
+                    department:
+                      departmentFilter !== 'all' ? departmentFilter : null,
+                  }),
                 disabled: false,
               },
               {
@@ -641,7 +641,14 @@ export function DashboardPage({
                 icon: FileCheck2,
                 dotClass: 'bg-amber-500',
                 alertLabel: isEs ? 'Pendiente' : '待处理',
-                onClick: () => onNavigate('leaves'),
+                onClick: () =>
+                  onNavigate('leaves', {
+                    leavesTab: 'approvals',
+                    leavesQueue: 'missing_justificante',
+                    storeId: storeFilter !== 'all' ? storeFilter : null,
+                    department:
+                      departmentFilter !== 'all' ? departmentFilter : null,
+                  }),
                 disabled: role === 'accountant',
               },
             ].map((kpi) => {
@@ -1074,7 +1081,12 @@ export function DashboardPage({
                     {adminData && adminData.pending_leaves_count > 0 && (
                       <button
                         type="button"
-                        onClick={() => onNavigate('leaves')}
+                        onClick={() =>
+                          onNavigate('leaves', {
+                            leavesTab: 'approvals',
+                            leavesQueue: 'pending',
+                          })
+                        }
                         className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200/80 border-l-[3px] border-l-[#2563EB] bg-white px-3.5 py-2.5 text-left transition-colors hover:bg-slate-50/80"
                       >
                         <div className="flex items-center gap-2.5">
@@ -1361,7 +1373,9 @@ export function DashboardPage({
                         </button>
                         <button
                           type="button"
-                          onClick={() => onNavigate('leaves')}
+                          onClick={() =>
+                            onNavigate('leaves', { leavesTab: 'absences' })
+                          }
                           className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-2 py-2.5 text-center transition-colors hover:border-blue-200 hover:bg-blue-50/50"
                         >
                           <CalendarClock
@@ -1391,7 +1405,9 @@ export function DashboardPage({
                       {myDashboard.vacation_balance && (
                         <button
                           type="button"
-                          onClick={() => onNavigate('leaves')}
+                          onClick={() =>
+                            onNavigate('leaves', { leavesTab: 'absences' })
+                          }
                           className="flex w-full items-center justify-between rounded-xl border border-blue-200/80 bg-blue-50/50 px-4 py-3 text-left transition-colors hover:bg-blue-50"
                         >
                           <div>
@@ -1401,6 +1417,13 @@ export function DashboardPage({
                             <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
                               {isEs ? 'Total anual' : '全年额度'}:{' '}
                               {myDashboard.vacation_balance.entitled_days} d
+                              {myDashboard.vacation_balance.pending_days > 0 && (
+                                <>
+                                  {' · '}
+                                  {isEs ? 'Pendiente' : '审批中'}:{' '}
+                                  {myDashboard.vacation_balance.pending_days} d
+                                </>
+                              )}
                             </div>
                           </div>
                           <div className="text-2xl font-bold tracking-tight text-[#2563EB] tabular-nums">

@@ -855,7 +855,7 @@ def test_leaves_api_workflow_and_shift_conflict(tmp_path: Path) -> None:
     acc_h = headers(ctx["acc_id"])  # type: ignore[operator]
     emp1: Employee = ctx["emp1"]  # type: ignore[assignment]
 
-    # Publish a shift on 2026-12-01
+    # Publish a shift on 2026-12-01, a draft shift on 2026-12-02, and an outside shift on 2026-12-05
     s_res = client.post(
         "/api/v1/shifts",
         json={
@@ -867,8 +867,33 @@ def test_leaves_api_workflow_and_shift_conflict(tmp_path: Path) -> None:
         headers=mgr_h,
     )
     assert s_res.status_code == 201
+    s_draft_res = client.post(
+        "/api/v1/shifts",
+        json={
+            "employee_id": str(emp1.id),
+            "start_at_utc": "2026-12-02T09:00:00Z",
+            "end_at_utc": "2026-12-02T15:00:00Z",
+            "status": "draft",
+        },
+        headers=mgr_h,
+    )
+    assert s_draft_res.status_code == 201
+    s_outside_res = client.post(
+        "/api/v1/shifts",
+        json={
+            "employee_id": str(emp1.id),
+            "start_at_utc": "2026-12-05T09:00:00Z",
+            "end_at_utc": "2026-12-05T15:00:00Z",
+            "status": "published",
+        },
+        headers=mgr_h,
+    )
+    assert s_outside_res.status_code == 201
+    s_in_id = UUID(s_res.json()["shift"]["id"])
+    s_draft_id = UUID(s_draft_res.json()["shift"]["id"])
+    s_out_id = UUID(s_outside_res.json()["shift"]["id"])
 
-    # Employee submits vacation overlapping 2026-12-01 (pending allowed, approve -> 409)
+    # Employee submits vacation overlapping 2026-12-01..2026-12-03
     lv_res = client.post(
         "/api/v1/leaves",
         json={
@@ -893,27 +918,36 @@ def test_leaves_api_workflow_and_shift_conflict(tmp_path: Path) -> None:
         == 403
     )
 
-    # Manager endorses stage 1 -> pending_hr; HR final approval fails 409 because of published shift
-    assert (
-        client.post(
-            f"/api/v1/leaves/{leave_id}/review",
-            json={"approve": True},
-            headers=mgr_h,
-        ).status_code
-        == 200
+    # Manager endorses stage 1 -> pending_hr; shifts are NOT cancelled yet
+    mgr_review = client.post(
+        f"/api/v1/leaves/{leave_id}/review",
+        json={"approve": True, "review_note": "OK"},
+        headers=mgr_h,
     )
-    assert (
-        client.post(
-            f"/api/v1/leaves/{leave_id}/review",
-            json={"approve": True},
-            headers=hr_h,
-        ).status_code
-        == 409
+    assert mgr_review.status_code == 200
+    assert mgr_review.json()["status"] == "pending_hr"
+    assert mgr_review.json()["auto_cancelled_shifts_count"] == 0
+    shift_repo: InMemoryShiftRepo = ctx["shift_repo"]  # type: ignore[assignment]
+    assert all(s.is_active for s in shift_repo.shifts if s.id in {s_in_id, s_draft_id, s_out_id})
+
+    # HR final approval succeeds and auto-cancels overlapping shifts (both published and draft)
+    hr_review = client.post(
+        f"/api/v1/leaves/{leave_id}/review",
+        json={"approve": True, "review_note": "OK HR"},
+        headers=hr_h,
     )
+    assert hr_review.status_code == 200
+    assert hr_review.json()["status"] == "approved"
+    assert hr_review.json()["auto_cancelled_shifts_count"] == 2
+    shifts_by_id = {s.id: s for s in shift_repo.shifts}
+    assert shifts_by_id[s_in_id].status == ShiftStatus.CANCELLED
+    assert shifts_by_id[s_in_id].deleted_at is not None
+    assert shifts_by_id[s_draft_id].status == ShiftStatus.CANCELLED
+    assert shifts_by_id[s_draft_id].deleted_at is not None
+    assert shifts_by_id[s_out_id].status == ShiftStatus.PUBLISHED
+    assert shifts_by_id[s_out_id].deleted_at is None
 
-    # Cancel leave and submit non-conflicting leave
-    assert client.post(f"/api/v1/leaves/{leave_id}/cancel", headers=emp_h).status_code == 200
-
+    # Employee can still submit and cancel another pending leave
     lv2 = client.post(
         "/api/v1/leaves",
         json={
@@ -925,20 +959,7 @@ def test_leaves_api_workflow_and_shift_conflict(tmp_path: Path) -> None:
     )
     assert lv2.status_code == 201
     assert (
-        client.post(
-            f"/api/v1/leaves/{lv2.json()['id']}/review",
-            json={"approve": True, "review_note": "OK"},
-            headers=mgr_h,
-        ).status_code
-        == 200
-    )
-    assert (
-        client.post(
-            f"/api/v1/leaves/{lv2.json()['id']}/review",
-            json={"approve": True, "review_note": "OK HR"},
-            headers=hr_h,
-        ).status_code
-        == 200
+        client.post(f"/api/v1/leaves/{lv2.json()['id']}/cancel", headers=emp_h).status_code == 200
     )
 
     bal = client.get("/api/v1/leaves/balance?year=2026", headers=emp_h)

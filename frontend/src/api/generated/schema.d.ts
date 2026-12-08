@@ -3090,6 +3090,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Auto Cancelled Shifts Count
+             * @default 0
+             */
+            auto_cancelled_shifts_count: number;
         };
         /**
          * LeaveStatus
