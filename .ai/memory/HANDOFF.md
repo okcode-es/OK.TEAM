@@ -1,4 +1,17 @@
-# okTeam handoff — One-Click Batch Scheduling & UI/UX Craft Sprint
+# okTeam handoff — Free HR Pilot Live, Batch Scheduling & UI/UX Craft Sprint
+
+## Free HR Pilot Deployment Live (2026-12-07, ADR-021)
+
+- **Deployed €0/month Stack (from `main` `8b00bdd`, zero secrets in git)**:
+  - **Frontend SPA**: Cloudflare Pages (`https://ok-team.pages.dev`, root `frontend`, `npm ci && npm run build` → `dist`, `VITE_DEV_AUTH_ENABLED=false`, SPA routing via `frontend/public/_redirects`).
+  - **Backend API**: Render Free (`Frankfurt`, `https://ok-team-api.onrender.com`, root `backend`, Docker `backend/Dockerfile`, `PORT=8000`, `APP_ENV=production`, `DEV_AUTH_ENABLED=false`, `TRUST_PROXY_HEADERS=true`, `STORAGE_BACKEND=supabase`, `CORS_ORIGINS=https://ok-team.pages.dev`, `PUBLIC_API_BASE_URL=https://ok-team-api.onrender.com`).
+  - **Database & Storage**: Supabase Free (`Central EU Frankfurt`, Session Pooler `:5432` for IPv4 `asyncpg`, private bucket `compliance-documents`). Executed `alembic upgrade head` (`0001_phase1_org_rbac` → `0014_kiosk_pin_failures`) cleanly.
+- **Verification**:
+  - Live `GET /api/v1/health` returned `200 OK`; `OPTIONS /api/v1/auth/me` returned `200 OK` with `access-control-allow-origin: https://ok-team.pages.dev`.
+  - Verified Supabase Auth email/password login → JWT verification → PostgreSQL `/api/v1/auth/me` → tenant/owner onboarding flow end-to-end.
+- **Optional Operational Follow-Ups**:
+  - Smoke-test deep-route F5 refresh and private compliance document upload + `<= 60s` signed URL download in the live pilot.
+  - Configure UptimeRobot / Better Stack HTTP monitor on `https://ok-team-api.onrender.com/api/v1/health` every 5–10 minutes to avoid Render Free 15-minute idle spin-down.
 
 ## One-Click Batch Shift Scheduling (2026-12-04)
 
