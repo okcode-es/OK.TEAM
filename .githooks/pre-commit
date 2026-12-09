@@ -5,6 +5,16 @@ set -e
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
+# 0. Block direct commits on main (lightweight GitHub Flow; allow merge commits & emergency override)
+CURRENT_BRANCH="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+GIT_DIR="$(git rev-parse --git-dir)"
+if [ "$CURRENT_BRANCH" = "main" ] && [ ! -f "$GIT_DIR/MERGE_HEAD" ] && [ "${ALLOW_MAIN_COMMIT:-0}" != "1" ]; then
+  echo "BLOCKED: Direct commits to 'main' are disabled (GitHub Flow)." >&2
+  echo "Create a branch first: git switch -c feature/<slug> | bugfix/<slug> | chore/<slug>" >&2
+  echo "(Emergency override: ALLOW_MAIN_COMMIT=1 git commit ...)" >&2
+  exit 1
+fi
+
 STAGED="$(git diff --cached --name-only --diff-filter=ACMR)"
 [ -z "$STAGED" ] && exit 0
 

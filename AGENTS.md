@@ -7,11 +7,13 @@
 1. 读取 `.ai/memory/SESSION_STATE.md`（热状态，硬限 `<= 50` 行且 `<= 2.5 KB`）
 2. 读取 `.ai/memory/HANDOFF.md`（最近 2 次交付与待办，硬限 `<= 5 KB`；更早历史见 `.ai/memory/archive/`，非必要不读）
 3. 执行 `git status -s` 检查工作区现场
+4. **分支隔离（轻量 GitHub Flow）**：纯问答不切分支；改代码/配置且当前在 `main` 时，立即 `git switch -c <type>/<slug>`（`feature/`、`bugfix/`、`hotfix/`、`chore/`、`refactor/`），严禁直提 `main`。
 
 每次交付或切回另一工具前，必须：
 1. 改动后端 API/Schema 时，先跑 `.\scripts\sync-contracts.ps1`；
 2. 跑通 `.\scripts\quality-gate.ps1 -Quiet`（或对应 `-Scope backend` / `-Scope frontend`）；
-3. 更新 `.ai/memory/SESSION_STATE.md` 与 `.ai/memory/HANDOFF.md`（超 2 次交付时将旧条目滚动归档至 `.ai/memory/archive/`）；重大架构/业务决策同步记入 `.ai/memory/DECISIONS.md`。
+3. 更新 `.ai/memory/SESSION_STATE.md`（同步分支名）与 `.ai/memory/HANDOFF.md`（超 2 次交付时将旧条目滚动归档至 `.ai/memory/archive/`）；重大架构/业务决策同步记入 `.ai/memory/DECISIONS.md`；
+4. **停在当前分支交付**：除非用户指令合回 `main`，否则停留在当前分支待验收/PR 合并。
 
 ## 2. 单一真源路由（按任务按需加载）
 - **后端架构**：`.ai/rules/BACKEND_ARCHITECTURE.md`、`.ai/agents/backend-hydrogen.md`
@@ -27,6 +29,7 @@
 4. **Alembic 边界**：严禁触碰 Supabase 系统 Schema（`auth`/`storage`/`realtime`/`supabase_functions`/`extensions`/`vault`），每个迁移必须含可回滚 `downgrade()`（`test_route_invariants.py` 强制校验）。
 5. **契约先行与前端边界**：前端仅允许 `src/lib/supabase.ts` 导入 `@supabase/supabase-js`（ESLint 硬拦截），严禁直连业务表或 Storage Bucket；严禁手写后端 DTO，所有类型来自 `frontend/src/api/generated/schema.d.ts`（门禁自动校验 OpenAPI 漂移）。
 6. **双语齐平**：可见文案同步写入 `frontend/src/i18n/locales/zh-CN.json` 与 `es-ES.json`，保持键名 100% 齐平且禁止原始 `>=`/`<=`/`!=` 符号泄露（门禁自动校验）。
+7. **主干保护**：严禁直提 `main`，开发必须走分支并停在分支待验收/PR 合并（`.githooks/pre-commit` 本地硬拦截，仅放行 `git merge` 与 `ALLOW_MAIN_COMMIT=1`）。
 
 ## 4. 省 Token 与自适应执行策略（ADR-016）
 - **模型/推理挡位**：架构/迁移/RBAC/GDPR/劳动法红队审查 → 旗舰模型 + `high`；常规前后端开发与重构 → 主力模型 + `medium`；文案/i18n/样式微调/文档 → 轻量模型 + `low`。
