@@ -14,10 +14,11 @@
 4. **视觉、双语与表单安全铁律**：严格遵循 `okteam-ui-craft`（深海夜蓝 `#0B1120` 侧边栏、`#F3F5F9` 主画布、`#2563EB` 主色、白底可读小字 ≥ `text-slate-600`、`tabular-nums`、无渐变/霓虹/Emoji、窄屏 KPI 与按钮禁硬截断、原生 `Intl` 格式化、`!isComposing` 防 IME 误触、表单遵循 `AbortController` + 未就绪禁写 + 失败重试 + 作用域 `key` 重置 + 保存后父级实时刷新、Kiosk 3 秒清屏）。
 
 ## 3. 提交前必过零 Token 本地门禁（未通过禁止上报）
+在仓库根目录运行：
 ```powershell
-.\scripts\quality-gate.ps1 -Scope frontend
+.\scripts\quality-gate.ps1 -Scope frontend -Quiet
 ```
-检查项：`tsc --noEmit` + `eslint`。不通过直接自修，禁止上报。
+检查项：`scripts/check_i18n_parity.py` + `tsc --noEmit` + `eslint`（含 Supabase 边界）+ `vitest`（`npm run test:run`）。不通过直接自修，禁止上报。
 
 ## 4. 高阶视觉体检（严格按节点触发，日常小修不触发）
 **仅在完整页面完工或大改版时触发一次**：

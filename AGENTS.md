@@ -32,7 +32,7 @@
 - **模型/推理挡位**：架构/迁移/RBAC/GDPR/劳动法红队审查 → 旗舰模型 + `high`；常规前后端开发与重构 → 主力模型 + `medium`；文案/i18n/样式微调/文档 → 轻量模型 + `low`。
 - **默认单 Agent 直改**：中小型改动由当前 Agent 端到端完成并内联对照 `.ai/rules/` 自查；仅大型跨栈并行模块或高危权限/迁移/关账改动才按需唤醒独立红队审查（`<= 2` 轮熔断）。
 - **上下文节流**：
-  - 严禁整文件读取 `contracts/openapi.json` 或 `frontend/src/api/generated/schema.d.ts`，一律检索定位片段；大源码先用 `python scripts/gen_repo_map.py --filter <词>`（或按需查 `.ai/memory/REPO_MAP.md`）定位行号再局部读取；
+  - 严禁整文件读取 `contracts/openapi.json`、`frontend/src/api/generated/schema.d.ts` 或 `.ai/memory/DECISIONS.md`（`DECISIONS.md` 一律按关键词检索 ADR 编号局部查阅）；大源码先用 `python scripts/gen_repo_map.py --filter <词>`（或按需查 `.ai/memory/REPO_MAP.md`）定位行号再局部读取；
   - 跨栈/高危改动编码前按 `.ai/templates/PRE_CODE_ALIGNMENT_CARD.md` 输出 10 行对齐卡；新后端测试复用 `backend/tests/factories.py`；
   - 门禁默认使用 `-Quiet` 输出紧凑摘要，仅失败时展开报错切片；
   - 仅改单端做 Docker 验收时一律加 `--no-deps`；

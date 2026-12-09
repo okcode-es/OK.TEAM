@@ -15,11 +15,11 @@
 5. **契约同步**：任何 API 变更后必须运行 `scripts/sync-contracts.ps1` 更新 `contracts/openapi.json` 和前端生成类型。
 
 ## 3. 提交前必过零 Token 本地门禁（未通过禁止上报）
-在 `backend/` 或仓库根目录运行：
+在仓库根目录运行：
 ```powershell
-.\scripts\quality-gate.ps1 -Scope backend
+.\scripts\quality-gate.ps1 -Scope backend -Quiet
 ```
-检查项：`pytest` + `ruff` + `mypy` + `check_domain_purity.py`。失败立即自修，严禁将报错抛回 Brain。
+检查项：`scripts/check_docs_as_code.py` + `scripts/check_domain_purity.py` + `scripts/check_openapi_sync.py` + `ruff`（含 `DTZ/S/ASYNC`）+ `mypy` + `pytest`（含路由/迁移不变量与安全矩阵）。失败立即自修，严禁将报错抛回 Brain。
 
 ## 4. 交付格式
 完成后更新 `.ai/memory/HANDOFF.md`（如有接口/高风险变更），向 Brain 精简汇报：变更文件、单测结果、门禁状态、是否触发 Red Team 审计。

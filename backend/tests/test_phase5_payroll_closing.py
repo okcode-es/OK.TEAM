@@ -737,6 +737,7 @@ def _build_phase5_app(tmp_path: Path):
         supabase_jwt_secret=DEV_SECRET,
         supabase_url="https://example.supabase.co",
         supabase_jwt_audience="authenticated",
+        pii_encryption_key="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         storage_backend="local",
         local_storage_dir=str(tmp_path / "docs"),
         storage_signing_secret=DEV_SECRET,

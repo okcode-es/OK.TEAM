@@ -441,6 +441,7 @@ def _build_client(tmp_path) -> tuple[TestClient, _OrgRepos, _EmployeeRepo]:
         supabase_jwt_secret=_DEV_SECRET,
         pii_encryption_key=_TEST_PII_KEY,
         local_storage_dir=str(tmp_path),
+        storage_signing_secret=_DEV_SECRET,
     )
     app = create_app(settings_override=settings)
     org = _OrgRepos()
