@@ -49,6 +49,8 @@ export type ClockAttendanceRequest =
   components['schemas']['ClockAttendanceRequest']
 export type ClockAttendanceResponse =
   components['schemas']['ClockAttendanceResponse']
+export type ProxyClockAttendanceRequest =
+  components['schemas']['ProxyClockAttendanceRequest']
 export type ComplianceAlertResponse =
   components['schemas']['ComplianceAlertResponse']
 export type CorrectedEventType = components['schemas']['CorrectedEventType']
@@ -233,6 +235,10 @@ export type BulkUpsertLeaveEntitlementsBody =
   components['schemas']['BulkUpsertLeaveEntitlementsBody']
 export type DirectAssignLeaveBody =
   components['schemas']['DirectAssignLeaveBody']
+export type HolidayWorkCandidateResponse =
+  components['schemas']['HolidayWorkCandidateResponse']
+export type GrantHolidayCompOffBody =
+  components['schemas']['GrantHolidayCompOffBody']
 
 // Phase 5H: Personio Time Management & Attendance Redesign
 export type SegmentType = components['schemas']['SegmentType']

@@ -514,6 +514,34 @@
       "submitting": "正在提交…",
       "savedNotice": "修正事件已追加并重新核算合规状态。"
     },
+    "proxyClock": {
+      "title": "管理员代员工打卡",
+      "description": "适用于老员工不便操作或现场无信号等情况，记录将实时生效并写入合规审计日志。",
+      "employeeLabel": "选择员工",
+      "employeePlaceholder": "搜索姓名或工号...",
+      "clockedInAt": "已于 {{time}} 上班",
+      "reasonLabel": "代打卡原因（合规必填）",
+      "reasonPlaceholder": "请填写代打卡说明，如现场无信号、协助老员工操作等...",
+      "presets": {
+        "seniorAssist": "协助老员工打卡",
+        "noSignal": "现场无网络信号",
+        "deviceIssue": "员工手机故障或未携带",
+        "urgentProxy": "门店现场紧急代录"
+      },
+      "actionsLabel": "可执行打卡动作",
+      "actions": {
+        "clockIn": "代打上班卡",
+        "breakStart": "代打开始休息",
+        "breakEnd": "代打结束休息",
+        "clockOut": "代打下班卡"
+      },
+      "success": "已为 {{name}} 完成「{{action}}」",
+      "complianceNotice": "依据西班牙 RDL 8/2019 考勤合规要求，代打卡记录不可篡改，将自动标注管理员操作人、时间戳与原因并留存 4 年。",
+      "errors": {
+        "selectEmployee": "请先选择需要代打卡的员工。",
+        "reasonRequired": "请填写至少 2 个字的代打卡原因。"
+      }
+    },
     "redesign": {
       "prevPeriod": "上一周期",
       "nextPeriod": "下一周期",
@@ -526,6 +554,7 @@
       "exportPdf": "导出西语合规考勤 PDF",
       "exportCsv": "导出 ITSS 考勤 CSV",
       "manualEntry": "补录单日考勤",
+      "proxyClock": "代员工打卡",
       "recordedHoursTitle": "已记录工时",
       "viewDetails": "查看明细",
       "recordedThisWeek": "本周已记录",
@@ -786,7 +815,21 @@
       "approved": "已批准天数",
       "pending": "审批中天数",
       "remaining": "剩余可用天数",
+      "compOffRemaining": "独立调休余额",
       "daysUnit": "自然日"
+    },
+    "holidayCompOff": {
+      "title": "红日值班调休提醒",
+      "subtitle": "检测到以下员工在西班牙法定节假日有实际出勤记录，可一键确认发放调休天数（默认 1 天，可按需修改）。",
+      "pendingCount": "{{count}} 条待发放",
+      "showGranted": "查看已发放 ({{count}})",
+      "hideGranted": "隐藏已发放",
+      "workedHours": "红日实际工时 {{hours}} 小时",
+      "daysInputAria": "发放调休天数",
+      "dayUnit": "天",
+      "grantButton": "发放调休",
+      "grantedBadge": "已发放 +{{days}} 天",
+      "grantSuccess": "已为 {{name}} 发放 +{{days}} 天调休余额"
     },
     "types": {
       "vacation": "带薪年假",
@@ -863,6 +906,7 @@
         "requiredItem": "请填写或选择「{{field}}」",
         "endBeforeStart": "结束日期不能早于开始日期",
         "vacationExceeded": "当前申请 {{requested}} 天，已超出剩余年假额度（剩余 {{remaining}} 天）。",
+        "compOffExceeded": "当前申请 {{requested}} 天调休，已超出剩余独立调休余额（剩余 {{remaining}} 天）。",
         "selectPlaceholder": "请选择员工…"
       }
     },
@@ -1145,6 +1189,7 @@
     }
   },
   "clock": {
+    "mobilePillAria": "当前班次进行中：{{duration}}，点击进入考勤页",
     "workModeLabel": "工作模式",
     "workMode": {
       "onsite": "到店",
@@ -1199,6 +1244,10 @@
       "placeholder": "搜索员工姓名、工号、岗位、部门或邮箱...",
       "clear": "清空搜索",
       "noResults": "未找到匹配的员工档案。"
+    },
+    "mobile": {
+      "showMore": "展开更多看板信息（红日、公告、报表）",
+      "showLess": "收起次要看板信息"
     },
     "whoIsIn": {
       "title": "全员在岗状态 (Who's in)",

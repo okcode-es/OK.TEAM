@@ -514,6 +514,34 @@
       "submitting": "Guardando…",
       "savedNotice": "Corrección registrada y cumplimiento recalculado."
     },
+    "proxyClock": {
+      "title": "Fichaje en nombre del empleado",
+      "description": "Para empleados con dificultad técnica o sin cobertura móvil. Se registra en tiempo real con trazabilidad completa.",
+      "employeeLabel": "Empleado",
+      "employeePlaceholder": "Buscar por nombre o código...",
+      "clockedInAt": "Entrada a las {{time}}",
+      "reasonLabel": "Motivo del fichaje delegado (obligatorio)",
+      "reasonPlaceholder": "Indique el motivo (p. ej. sin cobertura, asistencia a empleado)...",
+      "presets": {
+        "seniorAssist": "Asistencia a empleado",
+        "noSignal": "Sin cobertura móvil",
+        "deviceIssue": "Incidencia con el móvil del empleado",
+        "urgentProxy": "Registro delegado urgente en tienda"
+      },
+      "actionsLabel": "Acciones disponibles",
+      "actions": {
+        "clockIn": "Fichar entrada",
+        "breakStart": "Iniciar pausa",
+        "breakEnd": "Finalizar pausa",
+        "clockOut": "Fichar salida"
+      },
+      "success": "Registrado «{{action}}» para {{name}}",
+      "complianceNotice": "Conforme al RDL 8/2019, el registro es inmutable y guarda automáticamente el responsable, la hora exacta y el motivo durante 4 años.",
+      "errors": {
+        "selectEmployee": "Seleccione un empleado antes de continuar.",
+        "reasonRequired": "Indique un motivo de al menos 2 caracteres."
+      }
+    },
     "redesign": {
       "prevPeriod": "Período anterior",
       "nextPeriod": "Período siguiente",
@@ -526,6 +554,7 @@
       "exportPdf": "Exportar PDF RDL 8/2019",
       "exportCsv": "Exportar CSV ITSS",
       "manualEntry": "Registro manual",
+      "proxyClock": "Fichar por empleado",
       "recordedHoursTitle": "Horas registradas",
       "viewDetails": "Ver detalles",
       "recordedThisWeek": "Registradas esta semana",
@@ -786,7 +815,21 @@
       "approved": "Días aprobados",
       "pending": "Días pendientes",
       "remaining": "Días disponibles",
+      "compOffRemaining": "Saldo compensatorio",
       "daysUnit": "días nat."
+    },
+    "holidayCompOff": {
+      "title": "Compensación por trabajo en festivo",
+      "subtitle": "Se detectaron fichajes en días festivos oficiales. Confirme y asigne los días compensatorios correspondientes.",
+      "pendingCount": "{{count}} pendientes",
+      "showGranted": "Ver asignados ({{count}})",
+      "hideGranted": "Ocultar asignados",
+      "workedHours": "Horas trabajadas en festivo: {{hours}} h",
+      "daysInputAria": "Días compensatorios a asignar",
+      "dayUnit": "días",
+      "grantButton": "Asignar",
+      "grantedBadge": "Asignado +{{days}} d",
+      "grantSuccess": "Asignados +{{days}} días compensatorios a {{name}}"
     },
     "types": {
       "vacation": "Vacaciones",
@@ -863,6 +906,7 @@
         "requiredItem": "Complete o seleccione «{{field}}»",
         "endBeforeStart": "La fecha de fin no puede ser anterior a la fecha de inicio",
         "vacationExceeded": "Está solicitando {{requested}} días, pero solo quedan {{remaining}} días de vacaciones disponibles.",
+        "compOffExceeded": "Está solicitando {{requested}} días compensatorios, pero solo quedan {{remaining}} días disponibles en su bolsa.",
         "selectPlaceholder": "Seleccione un empleado…"
       }
     },
@@ -1145,6 +1189,7 @@
     }
   },
   "clock": {
+    "mobilePillAria": "Turno en curso: {{duration}}, pulsa para ir a fichaje",
     "workModeLabel": "Modalidad",
     "workMode": {
       "onsite": "Presencial",
@@ -1199,6 +1244,10 @@
       "placeholder": "Buscar empleado por nombre, código, puesto, dpto. o email...",
       "clear": "Limpiar búsqueda",
       "noResults": "No se encontraron empleados coincidentes."
+    },
+    "mobile": {
+      "showMore": "Mostrar más resumen (festivos, anuncios, informes)",
+      "showLess": "Ocultar tarjetas secundarias"
     },
     "whoIsIn": {
       "title": "Who's in",

@@ -28,7 +28,6 @@ import {
 import { useTranslation } from 'react-i18next'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
-import { MobileClockFloatingBar } from '@/components/layout/MobileClockFloatingBar'
 import { QuickClockBar } from '@/components/layout/QuickClockBar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -818,6 +817,31 @@ export function AppShell({
                       </Badge>
                     )}
                   </div>
+                  <div
+                    className="grid grid-cols-2 gap-1 rounded-lg bg-slate-900 p-1"
+                    role="group"
+                    aria-label={t('locale.label')}
+                  >
+                    {(['zh-CN', 'es-ES'] as const).map((locale) => {
+                      const active = (i18n.language || 'zh-CN') === locale
+                      return (
+                        <button
+                          key={locale}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => void i18n.changeLanguage(locale)}
+                          className={cn(
+                            'h-8 rounded-md text-xs font-medium transition-colors',
+                            active
+                              ? 'bg-slate-700 font-semibold text-white'
+                              : 'text-slate-400 hover:text-slate-200',
+                          )}
+                        >
+                          {locale === 'zh-CN' ? '中文' : 'Español'}
+                        </button>
+                      )
+                    })}
+                  </div>
                   <Button
                     type="button"
                     variant="outline"
@@ -918,16 +942,16 @@ export function AppShell({
 
           <QuickClockBar
             onOpenProfile={() => onNavigate('profile')}
+            onOpenAttendance={() => onNavigate('attendance')}
             onOpenCommandPalette={onOpenCommandPalette}
           />
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 pb-36 lg:px-8 lg:py-6 lg:pb-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 pb-24 lg:px-8 lg:py-6 lg:pb-8">
           {children}
         </main>
       </div>
 
-      <MobileClockFloatingBar />
       <MobileBottomNav activeSection={activeSection} onNavigate={onNavigate} />
     </div>
   )

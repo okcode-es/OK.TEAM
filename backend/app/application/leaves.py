@@ -5,9 +5,11 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from app.application.employees import MUTABLE_STATUSES, mint_avatar_url
+from app.domain.attendance import AttendanceEvent, fold_attendance_events, resolve_timezone
 from app.domain.documents import (
     ComplianceDocument,
     DocumentCategory,
@@ -25,7 +27,12 @@ from app.domain.employees import (
     EmploymentStatus,
     FrozenRecordError,
 )
-from app.domain.holidays import Holiday, list_holidays_for_year, list_upcoming_holidays
+from app.domain.holidays import (
+    Holiday,
+    HolidayScope,
+    list_holidays_for_year,
+    list_upcoming_holidays,
+)
 from app.domain.leaves import (
     PENDING_LEAVE_STATUSES,
     EntitlementAdjustmentType,
@@ -41,6 +48,7 @@ from app.domain.leaves import (
     compute_vacation_balance,
     find_leave_overlapping_shifts,
     split_days_by_year,
+    validate_comp_off_balance_for_request,
     validate_entitlement_values,
     validate_leave_transition,
     validate_vacation_balance_for_request,
@@ -53,6 +61,7 @@ from app.domain.organization import (
 )
 from app.domain.payroll import spanned_period_months
 from app.domain.repositories import (
+    AttendanceRepository,
     DocumentRepository,
     EmployeeRepository,
     LeaveEntitlementRepository,
@@ -435,7 +444,7 @@ class CreateLeaveRequestUseCase:
             end_date=cmd.end_date,
             existing_requests=existing,
         )
-        if cmd.leave_type == LeaveType.VACATION:
+        if cmd.leave_type in {LeaveType.VACATION, LeaveType.DAY_OFF}:
             entitlements_by_year = await _load_entitlements_by_year(
                 self._entitlement_repo,
                 principal.tenant_id,
@@ -443,13 +452,22 @@ class CreateLeaveRequestUseCase:
                 cmd.start_date,
                 cmd.end_date,
             )
-            validate_vacation_balance_for_request(
-                employee=emp,
-                start_date=cmd.start_date,
-                end_date=cmd.end_date,
-                existing_requests=existing,
-                entitlements_by_year=entitlements_by_year,
-            )
+            if cmd.leave_type == LeaveType.VACATION:
+                validate_vacation_balance_for_request(
+                    employee=emp,
+                    start_date=cmd.start_date,
+                    end_date=cmd.end_date,
+                    existing_requests=existing,
+                    entitlements_by_year=entitlements_by_year,
+                )
+            else:
+                validate_comp_off_balance_for_request(
+                    employee=emp,
+                    start_date=cmd.start_date,
+                    end_date=cmd.end_date,
+                    existing_requests=existing,
+                    entitlements_by_year=entitlements_by_year,
+                )
 
         reason = (
             validate_non_empty_text(cmd.reason, field="reason", max_length=500)
@@ -1319,6 +1337,9 @@ class EmployeeEntitlementView:
     pending_days: int
     remaining_days: int
     adjustments: tuple[LeaveEntitlementAdjustment, ...]
+    comp_off_approved_days: int = 0
+    comp_off_pending_days: int = 0
+    comp_off_remaining_days: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1462,6 +1483,9 @@ class ListLeaveEntitlementsUseCase:
                     approved_days=bal.approved_days,
                     pending_days=bal.pending_days,
                     remaining_days=bal.remaining_days,
+                    comp_off_approved_days=bal.comp_off_approved_days,
+                    comp_off_pending_days=bal.comp_off_pending_days,
+                    comp_off_remaining_days=bal.comp_off_remaining_days,
                     adjustments=tuple(adj_by_emp.get(emp.id, [])),
                 )
             )
@@ -1612,6 +1636,9 @@ class UpsertLeaveEntitlementUseCase:
             approved_days=bal.approved_days,
             pending_days=bal.pending_days,
             remaining_days=bal.remaining_days,
+            comp_off_approved_days=bal.comp_off_approved_days,
+            comp_off_pending_days=bal.comp_off_pending_days,
+            comp_off_remaining_days=bal.comp_off_remaining_days,
             adjustments=tuple(adjustments),
         )
 
@@ -1736,6 +1763,9 @@ class BulkUpsertLeaveEntitlementsUseCase:
                     approved_days=bal.approved_days,
                     pending_days=bal.pending_days,
                     remaining_days=bal.remaining_days,
+                    comp_off_approved_days=bal.comp_off_approved_days,
+                    comp_off_pending_days=bal.comp_off_pending_days,
+                    comp_off_remaining_days=bal.comp_off_remaining_days,
                     adjustments=tuple(adjs),
                 )
             )
@@ -1801,7 +1831,7 @@ class DirectAssignLeaveUseCase:
             end_date=cmd.end_date,
             existing_requests=existing,
         )
-        if cmd.leave_type == LeaveType.VACATION:
+        if cmd.leave_type in {LeaveType.VACATION, LeaveType.DAY_OFF}:
             entitlements_by_year = await _load_entitlements_by_year(
                 self._entitlement_repo,
                 principal.tenant_id,
@@ -1809,13 +1839,22 @@ class DirectAssignLeaveUseCase:
                 cmd.start_date,
                 cmd.end_date,
             )
-            validate_vacation_balance_for_request(
-                employee=emp,
-                start_date=cmd.start_date,
-                end_date=cmd.end_date,
-                existing_requests=existing,
-                entitlements_by_year=entitlements_by_year,
-            )
+            if cmd.leave_type == LeaveType.VACATION:
+                validate_vacation_balance_for_request(
+                    employee=emp,
+                    start_date=cmd.start_date,
+                    end_date=cmd.end_date,
+                    existing_requests=existing,
+                    entitlements_by_year=entitlements_by_year,
+                )
+            else:
+                validate_comp_off_balance_for_request(
+                    employee=emp,
+                    start_date=cmd.start_date,
+                    end_date=cmd.end_date,
+                    existing_requests=existing,
+                    entitlements_by_year=entitlements_by_year,
+                )
 
         reason = (
             validate_non_empty_text(cmd.reason, field="reason", max_length=500)
@@ -1874,3 +1913,320 @@ class DirectAssignLeaveUseCase:
                 now=now,
             )
         return LeaveApprovalResult(leave=saved, cancelled_shifts_count=cancelled_count)
+
+
+@dataclass(frozen=True, slots=True)
+class HolidayWorkCandidate:
+    employee_id: UUID
+    employee_code: str
+    employee_name: str
+    store_id: UUID
+    store_name: str
+    holiday_date: date
+    holiday_name_es: str
+    holiday_name_zh: str
+    holiday_scope: HolidayScope
+    worked_minutes: int
+    worked_hours: Decimal
+    already_granted: bool
+    granted_days: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class GrantHolidayCompOffCommand:
+    employee_id: UUID
+    holiday_date: date
+    days: int = 1
+    note: str = ""
+
+
+class ListHolidayWorkCandidatesUseCase:
+    """Detect employees who recorded attendance on Spanish national/regional holidays."""
+
+    def __init__(
+        self,
+        attendance_repo: AttendanceRepository,
+        employee_repo: EmployeeRepository,
+        store_repo: StoreRepository,
+        entitlement_repo: LeaveEntitlementRepository,
+    ) -> None:
+        self._attendance_repo = attendance_repo
+        self._employee_repo = employee_repo
+        self._store_repo = store_repo
+        self._entitlement_repo = entitlement_repo
+
+    async def execute(
+        self,
+        principal: AuthenticatedPrincipal,
+        *,
+        year: int,
+        now_utc: datetime,
+        store_id: UUID | None = None,
+    ) -> list[HolidayWorkCandidate]:
+        if principal.role not in _LEAVE_REVIEW_ROLES:
+            raise ForbiddenScopeError(
+                "Only owner, HR, or store_manager may view holiday work candidates"
+            )
+        if year < 2020 or year > 2100:
+            raise ValidationDomainError("year must be between 2020 and 2100")
+
+        allowed_stores = (
+            principal.store_ids if principal.role == UserRole.STORE_MANAGER else None
+        )
+        if store_id is not None and allowed_stores is not None and store_id not in allowed_stores:
+            raise ForbiddenScopeError("Store is outside your management scope")
+
+        stores = await self._store_repo.list_by_tenant(principal.tenant_id)
+        store_map = {s.id: s for s in stores}
+
+        employees = await self._employee_repo.list_by_tenant(
+            principal.tenant_id,
+            allowed_store_ids=allowed_stores,
+            store_id=store_id,
+        )
+        eligible_employees = [
+            e
+            for e in employees
+            if e.deleted_at is None
+            and e.employment_status not in _BLOCKED_EMPLOYEE_STATUSES
+            and (
+                principal.role != UserRole.STORE_MANAGER
+                or principal.can_manage_employee(e)
+            )
+        ]
+        if not eligible_employees:
+            return []
+
+        emp_map = {e.id: e for e in eligible_employees}
+        window_start = datetime(year, 1, 1, 0, 0, tzinfo=UTC) - timedelta(days=1)
+        window_end = datetime(year, 12, 31, 23, 59, 59, tzinfo=UTC) + timedelta(days=1)
+        events = await self._attendance_repo.list_by_tenant(
+            principal.tenant_id,
+            allowed_store_ids=allowed_stores,
+            store_id=store_id,
+            occurred_from_utc=window_start,
+            occurred_to_utc=window_end,
+        )
+        events_by_emp: dict[UUID, list[AttendanceEvent]] = defaultdict(list)
+        for ev in events:
+            if ev.employee_id in emp_map:
+                events_by_emp[ev.employee_id].append(ev)
+
+        adjustments = await self._entitlement_repo.list_adjustments(
+            principal.tenant_id, year=year
+        )
+        granted_by_emp_date: dict[tuple[UUID, str], int] = {}
+        for adj in adjustments:
+            if adj.adjustment_type == EntitlementAdjustmentType.COMP_OFF and adj.delta_days > 0:
+                # Marker format: "[YYYY-MM-DD]" embedded in adjustment reason
+                marker_start = adj.reason.find("[")
+                marker_end = adj.reason.find("]", marker_start + 1) if marker_start >= 0 else -1
+                if marker_start >= 0 and marker_end == marker_start + 11:
+                    iso_token = adj.reason[marker_start + 1 : marker_end]
+                    granted_by_emp_date[(adj.employee_id, iso_token)] = adj.delta_days
+
+        candidates: list[HolidayWorkCandidate] = []
+        holidays_cache: dict[str | None, dict[date, Holiday]] = {}
+
+        for emp in eligible_employees:
+            emp_events = events_by_emp.get(emp.id)
+            if not emp_events:
+                continue
+            store = store_map.get(emp.primary_store_id)
+            if store is None:
+                continue
+            region_key = store.region_code or None
+            if region_key not in holidays_cache:
+                holidays_cache[region_key] = {
+                    h.date: h for h in list_holidays_for_year(year, region_key)
+                }
+            holiday_map = holidays_cache[region_key]
+            local_today = now_utc.astimezone(resolve_timezone(store.timezone)).date()
+
+            sessions = fold_attendance_events(emp.id, emp_events)
+            minutes_by_date: dict[date, int] = defaultdict(int)
+            for sess in sessions:
+                if sess.local_date.year == year and sess.local_date <= local_today:
+                    minutes_by_date[sess.local_date] += sess.net_minutes
+
+            for work_date, worked_mins in minutes_by_date.items():
+                if worked_mins <= 0:
+                    continue
+                hol = holiday_map.get(work_date)
+                if hol is None:
+                    continue
+                granted = granted_by_emp_date.get((emp.id, work_date.isoformat()))
+                candidates.append(
+                    HolidayWorkCandidate(
+                        employee_id=emp.id,
+                        employee_code=emp.employee_code,
+                        employee_name=emp.preferred_name or emp.full_name,
+                        store_id=store.id,
+                        store_name=store.name,
+                        holiday_date=work_date,
+                        holiday_name_es=hol.name_es,
+                        holiday_name_zh=hol.name_zh,
+                        holiday_scope=hol.scope,
+                        worked_minutes=worked_mins,
+                        worked_hours=(Decimal(worked_mins) / Decimal(60)).quantize(Decimal("0.01")),
+                        already_granted=granted is not None,
+                        granted_days=granted,
+                    )
+                )
+
+        candidates.sort(
+            key=lambda c: (c.already_granted, -c.holiday_date.toordinal(), c.employee_code)
+        )
+        return candidates
+
+
+class GrantHolidayCompOffUseCase:
+    """Grant comp-off days to an employee for working on a Spanish public holiday."""
+
+    def __init__(
+        self,
+        entitlement_repo: LeaveEntitlementRepository,
+        leave_repo: LeaveRepository,
+        employee_repo: EmployeeRepository,
+        store_repo: StoreRepository,
+    ) -> None:
+        self._entitlement_repo = entitlement_repo
+        self._leave_repo = leave_repo
+        self._employee_repo = employee_repo
+        self._store_repo = store_repo
+
+    async def execute(
+        self,
+        principal: AuthenticatedPrincipal,
+        cmd: GrantHolidayCompOffCommand,
+        *,
+        now_utc: datetime,
+    ) -> EmployeeEntitlementView:
+        if principal.role not in _LEAVE_REVIEW_ROLES:
+            raise ForbiddenScopeError(
+                "Only owner, HR, or store_manager may grant holiday comp-off"
+            )
+        if cmd.days < 1 or cmd.days > 5:
+            raise ValidationDomainError("Holiday comp-off grant must be between 1 and 5 days")
+
+        emp = await self._employee_repo.get_by_id(principal.tenant_id, cmd.employee_id)
+        if emp is None or emp.deleted_at is not None:
+            raise EntityNotFoundError(f"Employee {cmd.employee_id} not found")
+        if principal.role == UserRole.STORE_MANAGER:
+            principal.require_employee_in_scope(emp)
+        if emp.employment_status in _BLOCKED_EMPLOYEE_STATUSES:
+            raise ValidationDomainError(
+                f"Cannot grant comp-off for employee in '{emp.employment_status.value}' status"
+            )
+
+        store = await self._store_repo.get_by_id(principal.tenant_id, emp.primary_store_id)
+        region_code = store.region_code if store is not None and store.region_code else None
+        year = cmd.holiday_date.year
+        holiday_map = {h.date: h for h in list_holidays_for_year(year, region_code)}
+        hol = holiday_map.get(cmd.holiday_date)
+        if hol is None:
+            raise ValidationDomainError(
+                f"{cmd.holiday_date.isoformat()} is not a recognized public holiday for this store"
+            )
+
+        marker = f"[{cmd.holiday_date.isoformat()}]"
+        existing_adjs = await self._entitlement_repo.list_adjustments(
+            principal.tenant_id, year=year, employee_id=emp.id
+        )
+        if any(
+            a.adjustment_type == EntitlementAdjustmentType.COMP_OFF and marker in a.reason
+            for a in existing_adjs
+        ):
+            raise ConflictError(
+                f"Comp-off for holiday {cmd.holiday_date.isoformat()} was already granted"
+            )
+
+        existing = await self._entitlement_repo.get_by_employee_year(
+            principal.tenant_id, emp.id, year
+        )
+        base_days = (
+            existing.base_vacation_days
+            if existing is not None
+            else max(emp.annual_vacation_days, STATUTORY_MIN_VACATION_DAYS)
+        )
+        carryover_days = existing.carryover_days if existing is not None else 0
+        prev_comp_off = existing.comp_off_days if existing is not None else 0
+        new_comp_off = prev_comp_off + cmd.days
+
+        prev_total = validate_entitlement_values(
+            year=year,
+            base_vacation_days=base_days,
+            carryover_days=carryover_days,
+            comp_off_days=prev_comp_off,
+            employee_annual_vacation_days=emp.annual_vacation_days,
+        )
+        new_total = validate_entitlement_values(
+            year=year,
+            base_vacation_days=base_days,
+            carryover_days=carryover_days,
+            comp_off_days=new_comp_off,
+            employee_annual_vacation_days=emp.annual_vacation_days,
+        )
+
+        now = now_utc.astimezone(UTC)
+        ent = LeaveEntitlement(
+            id=existing.id if existing is not None else uuid4(),
+            tenant_id=principal.tenant_id,
+            employee_id=emp.id,
+            year=year,
+            base_vacation_days=base_days,
+            carryover_days=carryover_days,
+            comp_off_days=new_comp_off,
+            updated_by_user_id=principal.user_id,
+            created_at=existing.created_at if existing is not None else now,
+            updated_at=now,
+        )
+        saved_ent = await self._entitlement_repo.upsert(ent)
+
+        extra_note = cmd.note.strip()
+        reason_text = f"{marker} {hol.name_zh} / {hol.name_es}"
+        if extra_note:
+            reason_text = f"{reason_text} — {extra_note}"
+        reason_text = reason_text[:300]
+
+        await self._entitlement_repo.append_adjustment(
+            LeaveEntitlementAdjustment(
+                id=uuid4(),
+                tenant_id=principal.tenant_id,
+                employee_id=emp.id,
+                year=year,
+                adjustment_type=EntitlementAdjustmentType.COMP_OFF,
+                delta_days=cmd.days,
+                previous_total_days=prev_total,
+                new_total_days=new_total,
+                reason=reason_text,
+                adjusted_by_user_id=principal.user_id,
+                created_at=now,
+            )
+        )
+
+        requests = await self._leave_repo.list_by_employee(principal.tenant_id, emp.id)
+        bal = compute_vacation_balance(emp, requests, year, entitlement=saved_ent)
+        adjustments = await self._entitlement_repo.list_adjustments(
+            principal.tenant_id, year=year, employee_id=emp.id
+        )
+        return EmployeeEntitlementView(
+            employee_id=emp.id,
+            employee_code=emp.employee_code,
+            full_name=emp.full_name,
+            preferred_name=emp.preferred_name,
+            store_id=emp.primary_store_id,
+            department=emp.department,
+            year=year,
+            base_vacation_days=saved_ent.base_vacation_days,
+            carryover_days=saved_ent.carryover_days,
+            comp_off_days=saved_ent.comp_off_days,
+            entitled_days=bal.entitled_days,
+            approved_days=bal.approved_days,
+            pending_days=bal.pending_days,
+            remaining_days=bal.remaining_days,
+            comp_off_approved_days=bal.comp_off_approved_days,
+            comp_off_pending_days=bal.comp_off_pending_days,
+            comp_off_remaining_days=bal.comp_off_remaining_days,
+            adjustments=tuple(adjustments),
+        )

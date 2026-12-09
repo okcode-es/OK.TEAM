@@ -20,6 +20,8 @@ from app.application.attendance import (
     ExportAttendanceCsvUseCase,
     ExportAttendancePdfUseCase,
     GetAttendanceLedgerUseCase,
+    ProxyClockAttendanceCommand,
+    ProxyClockAttendanceUseCase,
     RecordManualDayCommand,
     RecordManualDayUseCase,
 )
@@ -90,6 +92,14 @@ class ClockAttendanceRequest(BaseModel):
     occurred_at_utc: datetime | None = None
     # Kiosk-only: required when the employee has a PIN configured. Never echoed or logged.
     kiosk_pin: str | None = Field(default=None, repr=False)
+
+
+class ProxyClockAttendanceRequest(BaseModel):
+    employee_id: UUID
+    event_type: AttendanceEventType
+    reason: str = Field(min_length=2, max_length=300)
+    store_id: UUID | None = None
+    work_mode: WorkMode = WorkMode.ONSITE
 
 
 class RecordManualDayRequest(BaseModel):
@@ -426,6 +436,51 @@ async def clock_attendance(
             work_mode=payload.work_mode,
             occurred_at_utc=payload.occurred_at_utc,
             kiosk_pin=payload.kiosk_pin,
+        ),
+    )
+    await commit()
+    return ClockAttendanceResponse(
+        event=_to_event_response(result.event),
+        employee_id=result.employee.id,
+        employee_code=result.employee.employee_code,
+        employee_name=result.employee.preferred_name or result.employee.full_name,
+        store_id=result.store.id,
+        store_name=result.store.name,
+    )
+
+
+@router.post(
+    "/proxy-clock",
+    response_model=ClockAttendanceResponse,
+    status_code=status.HTTP_201_CREATED,
+    operation_id="proxyClockAttendance",
+)
+async def proxy_clock_attendance(
+    payload: ProxyClockAttendanceRequest,
+    principal: Annotated[AuthenticatedPrincipal, Depends(get_current_principal)],
+    attendance_repo: Annotated[AttendanceRepository, Depends(get_attendance_repository)],
+    employee_repo: Annotated[EmployeeRepository, Depends(get_employee_repository)],
+    store_repo: Annotated[StoreRepository, Depends(get_store_repository)],
+    payroll_repo: Annotated[PayrollClosingRepository, Depends(get_payroll_closing_repository)],
+    policy_repo: Annotated[BreakPolicyRepository, Depends(get_break_policy_repository)],
+    commit: Annotated[CommitFn, Depends(get_commit_fn)],
+    now_utc: Annotated[datetime, Depends(get_utc_now)],
+) -> ClockAttendanceResponse:
+    result = await ProxyClockAttendanceUseCase(
+        attendance_repo,
+        employee_repo,
+        store_repo,
+        utc_now=lambda: now_utc,
+        payroll_repo=payroll_repo,
+        policy_repo=policy_repo,
+    ).execute(
+        principal,
+        ProxyClockAttendanceCommand(
+            employee_id=payload.employee_id,
+            event_type=payload.event_type,
+            reason=payload.reason,
+            store_id=payload.store_id,
+            work_mode=payload.work_mode,
         ),
     )
     await commit()

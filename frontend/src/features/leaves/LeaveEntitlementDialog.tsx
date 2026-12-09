@@ -154,10 +154,10 @@ export function LeaveEntitlementDialog({
   const invalidCompOff = !Number.isFinite(parsedCompOff) || parsedCompOff < 0
   const missingReason = !reason.trim()
 
-  const totalPreview =
+  const vacationTotalPreview =
     (Number.isFinite(parsedBase) ? parsedBase : 0) +
-    (Number.isFinite(parsedCarryover) ? parsedCarryover : 0) +
-    (Number.isFinite(parsedCompOff) ? parsedCompOff : 0)
+    (Number.isFinite(parsedCarryover) ? parsedCarryover : 0)
+  const compOffPreview = Number.isFinite(parsedCompOff) ? parsedCompOff : 0
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -400,13 +400,27 @@ export function LeaveEntitlementDialog({
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-xl border border-slate-200/80 border-l-[3px] border-l-[#2563EB] bg-slate-50/70 px-3.5 py-2.5 text-xs">
-            <span className="font-medium text-slate-700">
-              {isEs ? 'Total asignado previsto' : '调整后总可用额度'}
-            </span>
-            <span className="text-base font-bold text-[#2563EB] tabular-nums">
-              {waitingForEntitlement ? '—' : `${totalPreview} ${isEs ? 'días' : '天'}`}
-            </span>
+          <div className="space-y-1.5 rounded-xl border border-slate-200/80 border-l-[3px] border-l-[#2563EB] bg-slate-50/70 px-3.5 py-2.5 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-slate-700">
+                {isEs ? 'Vacaciones anuales previstas' : '调整后法定年假总额'}
+              </span>
+              <span className="text-base font-bold text-[#2563EB] tabular-nums">
+                {waitingForEntitlement
+                  ? '—'
+                  : `${vacationTotalPreview} ${isEs ? 'días' : '天'}`}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-200/70 pt-1.5">
+              <span className="font-medium text-slate-600">
+                {isEs ? 'Bolsa independiente de compensación' : '独立调休余额额度'}
+              </span>
+              <span className="font-semibold text-emerald-700 tabular-nums">
+                {waitingForEntitlement
+                  ? '—'
+                  : `${compOffPreview} ${isEs ? 'días' : '天'}`}
+              </span>
+            </div>
           </div>
 
           <div className="space-y-1.5">

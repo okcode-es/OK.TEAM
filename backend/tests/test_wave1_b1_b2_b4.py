@@ -704,7 +704,11 @@ def test_weekly_schedule_masks_visiting_employee_leave(tmp_path: Path) -> None:
         },
     )
     assert shift.status_code == 201
-    types_by_date = {"2026-12-01": "sick_leave", "2026-12-02": "day_off", "2026-12-03": "vacation"}
+    types_by_date = {
+        "2026-12-01": "sick_leave",
+        "2026-12-02": "paid_leave",
+        "2026-12-03": "vacation",
+    }
     for day, leave_type in types_by_date.items():
         leave = client.post(
             "/api/v1/leaves", headers=headers(env["emp1_uid"]),

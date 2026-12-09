@@ -111,6 +111,15 @@ class ClockAttendanceResult:
 
 
 @dataclass(frozen=True, slots=True)
+class ProxyClockAttendanceCommand:
+    employee_id: UUID
+    event_type: AttendanceEventType
+    reason: str
+    store_id: UUID | None = None
+    work_mode: WorkMode = WorkMode.ONSITE
+
+
+@dataclass(frozen=True, slots=True)
 class RecordManualDayCommand:
     local_date: date
     clock_in_time: str
@@ -508,6 +517,143 @@ class ClockAttendanceUseCase:
             recorded_at_utc=now_utc,
             work_mode=command.work_mode,
             retention_until=compute_attendance_retention_until(occurred_at),
+        )
+        before_sessions = fold_attendance_events(employee.id, existing_events)
+        after_sessions = fold_attendance_events(employee.id, [*existing_events, candidate])
+        await _enforce_closed_month_session_diff(
+            self._payroll_repo,
+            tenant_id=principal.tenant_id,
+            primary_store_id=employee.primary_store_id,
+            before_sessions=before_sessions,
+            after_sessions=after_sessions,
+            already_checked=direct_checks,
+        )
+
+        created = await self._attendance_repo.append(candidate)
+        return ClockAttendanceResult(event=created, employee=employee, store=store)
+
+
+class ProxyClockAttendanceUseCase:
+    """Allow authorized managers/HR/owners to record real-time punches on behalf of an employee.
+
+    Spanish compliance (RDL 8/2019 / Art. 34.9 ET): strictly append-only, records
+    `recorded_by_user_id`, `source=manager_correction`, mandatory `correction_reason`,
+    and 4-year retention.
+    """
+
+    def __init__(
+        self,
+        attendance_repo: AttendanceRepository,
+        employee_repo: EmployeeRepository,
+        store_repo: StoreRepository,
+        *,
+        utc_now: Callable[[], datetime] | None = None,
+        payroll_repo: PayrollClosingRepository | None = None,
+        policy_repo: BreakPolicyRepository | None = None,
+    ) -> None:
+        self._attendance_repo = attendance_repo
+        self._employee_repo = employee_repo
+        self._store_repo = store_repo
+        self._utc_now = utc_now or (lambda: datetime.now(UTC))
+        self._payroll_repo = payroll_repo
+        self._policy_repo = policy_repo
+
+    async def execute(
+        self,
+        principal: AuthenticatedPrincipal,
+        command: ProxyClockAttendanceCommand,
+    ) -> ClockAttendanceResult:
+        if command.event_type not in RAW_PUNCH_TYPES:
+            raise ValidationDomainError(
+                "Proxy clock only accepts clock_in, break_start, break_end, or clock_out"
+            )
+        if principal.role not in {UserRole.OWNER, UserRole.HR, UserRole.STORE_MANAGER}:
+            raise ForbiddenScopeError(
+                "Only owner, HR, or authorized store_manager may proxy-clock attendance"
+            )
+
+        reason = command.reason.strip()
+        if len(reason) < 2 or len(reason) > 300:
+            raise ValidationDomainError(
+                "Proxy clock reason is required (2 to 300 characters)"
+            )
+
+        employee = await self._employee_repo.get_by_id(
+            principal.tenant_id, command.employee_id
+        )
+        if employee is None:
+            raise EntityNotFoundError("Employee not found")
+
+        target_store_id = command.store_id or employee.primary_store_id
+        if principal.role == UserRole.STORE_MANAGER:
+            principal.require_store_access(principal.tenant_id, employee.primary_store_id)
+            principal.require_employee_in_scope(employee)
+            if command.store_id is not None:
+                principal.require_store_access(principal.tenant_id, command.store_id)
+
+        if employee.employment_status not in CLOCKABLE_STATUSES or employee.deleted_at is not None:
+            raise FrozenRecordError(
+                f"Employee with status '{employee.employment_status.value}' cannot clock attendance"
+            )
+
+        store = await self._store_repo.get_by_id(principal.tenant_id, target_store_id)
+        if store is None or not store.is_active:
+            raise EntityNotFoundError("Target store not found or inactive")
+
+        now_utc = _ensure_utc(self._utc_now())
+        local_month = now_utc.astimezone(resolve_timezone(store.timezone)).strftime("%Y-%m")
+        direct_checks = {
+            (store.id, local_month),
+            (employee.primary_store_id, local_month),
+        }
+        await _check_store_months_open(
+            self._payroll_repo,
+            tenant_id=principal.tenant_id,
+            checks=direct_checks,
+        )
+
+        existing_events = await self._attendance_repo.list_by_employee(
+            principal.tenant_id,
+            employee.id,
+        )
+        eff_policy = None
+        if self._policy_repo is not None:
+            lookup = build_break_policy_lookup(
+                await self._policy_repo.list_by_tenant(principal.tenant_id)
+            )
+            eff_policy = resolve_policy_for_employee(employee, lookup)
+        existing_events, _ = await auto_complete_elapsed_break_if_due(
+            tenant_id=principal.tenant_id,
+            employee=employee,
+            events=existing_events,
+            now_utc=now_utc,
+            recorded_at_utc=now_utc,
+            attendance_repo=self._attendance_repo,
+            store_repo=self._store_repo,
+            payroll_repo=self._payroll_repo,
+            actor_user_id=principal.user_id,
+            effective_policy=eff_policy,
+        )
+        latest_ts = latest_effective_punch_utc(existing_events)
+        if latest_ts is not None and now_utc < latest_ts:
+            raise ValidationDomainError(
+                "Chronology error: occurred_at_utc cannot be before previous effective event"
+            )
+
+        candidate = AttendanceEvent(
+            id=uuid4(),
+            tenant_id=principal.tenant_id,
+            store_id=store.id,
+            employee_id=employee.id,
+            event_type=command.event_type,
+            occurred_at_utc=now_utc,
+            store_timezone=store.timezone,
+            source=AttendanceSource.MANAGER_CORRECTION,
+            recorded_by_user_id=principal.user_id,
+            recorded_at_utc=now_utc,
+            correction_reason=reason,
+            work_mode=command.work_mode,
+            retention_until=compute_attendance_retention_until(now_utc),
         )
         before_sessions = fold_attendance_events(employee.id, existing_events)
         after_sessions = fold_attendance_events(employee.id, [*existing_events, candidate])

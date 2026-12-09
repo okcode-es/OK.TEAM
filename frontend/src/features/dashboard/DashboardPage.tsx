@@ -169,6 +169,7 @@ export function DashboardPage({
   const [announcementTab, setAnnouncementTab] = useState<
     'all' | 'notice' | 'policy'
   >('all')
+  const [showMoreMobileCards, setShowMoreMobileCards] = useState(false)
 
   // Celebrations congratulate state
   const [congratulated, setCongratulated] = useState<Record<string, boolean>>(
@@ -817,8 +818,28 @@ export function DashboardPage({
                   </CardContent>
                 </Card>
 
+                {/* Mobile-only expand/collapse button for secondary cards */}
+                <div className="md:hidden">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowMoreMobileCards((v) => !v)}
+                    className="h-9 w-full border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  >
+                    {showMoreMobileCards
+                      ? t('dashboard.mobile.showLess')
+                      : t('dashboard.mobile.showMore')}
+                  </Button>
+                </div>
+
                 {/* Middle Column: Celebrations + Holidays + Quick Reports */}
-                <div className="space-y-6 xl:col-span-4">
+                <div
+                  className={cn(
+                    'space-y-6 xl:col-span-4',
+                    !showMoreMobileCards && 'hidden md:block',
+                  )}
+                >
                   <Card className={cn(celebrations.length === 0 && 'gap-3 py-5')}>
                     <CardHeader className={cn(celebrations.length === 0 ? 'pb-0' : 'pb-1')}>
                       <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
@@ -937,7 +958,12 @@ export function DashboardPage({
                 </div>
 
                 {/* Right Column: Announcements */}
-                <Card className="md:col-span-2 xl:col-span-4">
+                <Card
+                  className={cn(
+                    'md:col-span-2 xl:col-span-4',
+                    !showMoreMobileCards && 'hidden md:flex',
+                  )}
+                >
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between gap-2">
                       <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
@@ -1311,8 +1337,8 @@ export function DashboardPage({
                 </Card>
               </div>
 
-              {/* Right Narrow Column (lg:col-span-4) */}
-              <div className="space-y-6 lg:col-span-4">
+              {/* Right Narrow Column (lg:col-span-4) — prioritized first on mobile */}
+              <div className="order-first space-y-6 lg:order-none lg:col-span-4">
                 <WorkRingClockCard />
 
                 {/* Personal Quick Card */}

@@ -126,17 +126,16 @@ def validate_entitlement_values(
         raise ValidationDomainError("carryover_days must be between -30 and 60 days")
     if comp_off_days < 0 or comp_off_days > 90:
         raise ValidationDomainError("comp_off_days must be between 0 and 90 days")
-    total = (
+    vacation_total = (
         max(base_vacation_days, employee_annual_vacation_days, STATUTORY_MIN_VACATION_DAYS)
         + carryover_days
-        + comp_off_days
     )
-    if total < STATUTORY_MIN_VACATION_DAYS:
+    if vacation_total < STATUTORY_MIN_VACATION_DAYS:
         raise ValidationDomainError(
             "Total annual vacation entitlement cannot be below Spanish statutory minimum "
             "of 30 natural days (Art. 38 ET)"
         )
-    return total
+    return vacation_total + comp_off_days
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,6 +146,10 @@ class VacationBalance:
     approved_days: int
     pending_days: int
     remaining_days: int
+    comp_off_entitled_days: int = 0
+    comp_off_approved_days: int = 0
+    comp_off_pending_days: int = 0
+    comp_off_remaining_days: int = 0
 
 
 def calculate_natural_days(start_date: date, end_date: date) -> int:
@@ -188,33 +191,46 @@ def compute_vacation_balance(
     year: int,
     entitlement: LeaveEntitlement | None = None,
 ) -> VacationBalance:
-    """Compute Art. 38 ET annual vacation balance (>= 30 natural days) for a calendar year."""
+    """Compute Art. 38 ET annual vacation balance (>= 30 natural days) and independent
+    comp-off balance (`comp_off_days` deducted by `day_off` requests) for a calendar year.
+    """
     if entitlement is not None:
-        raw_total = (
+        raw_vacation_total = (
             max(
                 entitlement.base_vacation_days,
                 employee.annual_vacation_days,
                 STATUTORY_MIN_VACATION_DAYS,
             )
             + entitlement.carryover_days
-            + entitlement.comp_off_days
         )
-        entitled = max(raw_total, STATUTORY_MIN_VACATION_DAYS)
+        entitled = max(raw_vacation_total, STATUTORY_MIN_VACATION_DAYS)
+        comp_off_entitled = max(entitlement.comp_off_days, 0)
     else:
         entitled = max(employee.annual_vacation_days, STATUTORY_MIN_VACATION_DAYS)
+        comp_off_entitled = 0
     approved_days = 0
     pending_days = 0
+    comp_off_approved_days = 0
+    comp_off_pending_days = 0
     for req in requests:
-        if req.deleted_at is not None or req.leave_type != LeaveType.VACATION:
+        if req.deleted_at is not None:
             continue
         if req.status != LeaveStatus.APPROVED and req.status not in PENDING_LEAVE_STATUSES:
             continue
-        days_in_year = split_days_by_year(req.start_date, req.end_date).get(year, 0)
-        if req.status == LeaveStatus.APPROVED:
-            approved_days += days_in_year
-        else:
-            pending_days += days_in_year
+        if req.leave_type == LeaveType.VACATION:
+            days_in_year = split_days_by_year(req.start_date, req.end_date).get(year, 0)
+            if req.status == LeaveStatus.APPROVED:
+                approved_days += days_in_year
+            else:
+                pending_days += days_in_year
+        elif req.leave_type == LeaveType.DAY_OFF:
+            days_in_year = split_days_by_year(req.start_date, req.end_date).get(year, 0)
+            if req.status == LeaveStatus.APPROVED:
+                comp_off_approved_days += days_in_year
+            else:
+                comp_off_pending_days += days_in_year
     remaining = entitled - approved_days - pending_days
+    comp_off_remaining = comp_off_entitled - comp_off_approved_days - comp_off_pending_days
     return VacationBalance(
         employee_id=employee.id,
         year=year,
@@ -222,6 +238,10 @@ def compute_vacation_balance(
         approved_days=approved_days,
         pending_days=pending_days,
         remaining_days=remaining,
+        comp_off_entitled_days=comp_off_entitled,
+        comp_off_approved_days=comp_off_approved_days,
+        comp_off_pending_days=comp_off_pending_days,
+        comp_off_remaining_days=comp_off_remaining,
     )
 
 
@@ -265,6 +285,27 @@ def validate_vacation_balance_for_request(
                 f"Insufficient vacation balance for {year}: requested {requested_days} days, "
                 f"remaining {balance.remaining_days} of {balance.entitled_days} natural days "
                 "(Art. 38 ET)"
+            )
+
+
+def validate_comp_off_balance_for_request(
+    *,
+    employee: Employee,
+    start_date: date,
+    end_date: date,
+    existing_requests: Sequence[LeaveRequest],
+    entitlements_by_year: dict[int, LeaveEntitlement] | None = None,
+) -> None:
+    """Ensure requested comp-off (`day_off`) days do not exceed remaining comp-off balance."""
+    per_year = split_days_by_year(start_date, end_date)
+    for year, requested_days in per_year.items():
+        ent = entitlements_by_year.get(year) if entitlements_by_year else None
+        balance = compute_vacation_balance(employee, existing_requests, year, entitlement=ent)
+        if requested_days > balance.comp_off_remaining_days:
+            raise ValidationDomainError(
+                f"Insufficient comp-off balance for {year}: requested {requested_days} days, "
+                f"remaining {balance.comp_off_remaining_days} of "
+                f"{balance.comp_off_entitled_days} comp-off days"
             )
 
 

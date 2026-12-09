@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
@@ -22,6 +23,10 @@ from app.application.leaves import (
     GetLeaveCalendarUseCase,
     GetTeamCalendarUseCase,
     GetVacationBalanceUseCase,
+    GrantHolidayCompOffCommand,
+    GrantHolidayCompOffUseCase,
+    HolidayWorkCandidate,
+    ListHolidayWorkCandidatesUseCase,
     ListLeaveEntitlementsUseCase,
     ListLeavesUseCase,
     ReviewLeaveCommand,
@@ -40,6 +45,7 @@ from app.domain.leaves import (
     VacationBalance,
 )
 from app.domain.repositories import (
+    AttendanceRepository,
     DocumentRepository,
     EmployeeRepository,
     LeaveEntitlementRepository,
@@ -51,6 +57,7 @@ from app.domain.repositories import (
 from app.domain.security import AuthenticatedPrincipal
 from app.interfaces.api.deps import (
     CommitFn,
+    get_attendance_repository,
     get_commit_fn,
     get_current_principal,
     get_document_repository,
@@ -109,6 +116,10 @@ class VacationBalanceResponse(BaseModel):
     approved_days: int
     pending_days: int
     remaining_days: int
+    comp_off_entitled_days: int = 0
+    comp_off_approved_days: int = 0
+    comp_off_pending_days: int = 0
+    comp_off_remaining_days: int = 0
 
 
 class CreateLeaveRequestBody(BaseModel):
@@ -215,6 +226,10 @@ def _to_balance_response(bal: VacationBalance) -> VacationBalanceResponse:
         approved_days=bal.approved_days,
         pending_days=bal.pending_days,
         remaining_days=bal.remaining_days,
+        comp_off_entitled_days=bal.comp_off_entitled_days,
+        comp_off_approved_days=bal.comp_off_approved_days,
+        comp_off_pending_days=bal.comp_off_pending_days,
+        comp_off_remaining_days=bal.comp_off_remaining_days,
     )
 
 
@@ -407,7 +422,37 @@ class EmployeeEntitlementResponse(BaseModel):
     approved_days: int
     pending_days: int
     remaining_days: int
+    comp_off_approved_days: int = 0
+    comp_off_pending_days: int = 0
+    comp_off_remaining_days: int = 0
     adjustments: list[LeaveEntitlementAdjustmentResponse]
+
+
+class HolidayWorkCandidateResponse(BaseModel):
+    employee_id: UUID
+    employee_code: str
+    employee_name: str
+    store_id: UUID
+    store_name: str
+    holiday_date: date
+    holiday_name_es: str
+    holiday_name_zh: str
+    holiday_scope: HolidayScope
+    worked_minutes: int
+    worked_hours: Decimal
+    already_granted: bool
+    granted_days: int | None = None
+
+
+class HolidayWorkCandidateListResponse(BaseModel):
+    items: list[HolidayWorkCandidateResponse]
+
+
+class GrantHolidayCompOffBody(BaseModel):
+    employee_id: UUID
+    holiday_date: date
+    days: int = Field(default=1, ge=1, le=5)
+    note: str = Field(default="", max_length=200)
 
 
 class LeaveEntitlementListResponse(BaseModel):
@@ -456,6 +501,9 @@ def _to_entitlement_response(v: EmployeeEntitlementView) -> EmployeeEntitlementR
         approved_days=v.approved_days,
         pending_days=v.pending_days,
         remaining_days=v.remaining_days,
+        comp_off_approved_days=v.comp_off_approved_days,
+        comp_off_pending_days=v.comp_off_pending_days,
+        comp_off_remaining_days=v.comp_off_remaining_days,
         adjustments=[
             LeaveEntitlementAdjustmentResponse(
                 id=a.id,
@@ -472,6 +520,84 @@ def _to_entitlement_response(v: EmployeeEntitlementView) -> EmployeeEntitlementR
             for a in v.adjustments
         ],
     )
+
+
+@router.get(
+    "/holiday-work-candidates",
+    response_model=HolidayWorkCandidateListResponse,
+    status_code=status.HTTP_200_OK,
+    operation_id="list_holiday_work_candidates",
+)
+async def list_holiday_work_candidates(
+    principal: Annotated[AuthenticatedPrincipal, Depends(get_current_principal)],
+    attendance_repo: Annotated[AttendanceRepository, Depends(get_attendance_repository)],
+    employee_repo: Annotated[EmployeeRepository, Depends(get_employee_repository)],
+    store_repo: Annotated[StoreRepository, Depends(get_store_repository)],
+    entitlement_repo: Annotated[
+        LeaveEntitlementRepository, Depends(get_leave_entitlement_repository)
+    ],
+    now_utc: Annotated[datetime, Depends(get_utc_now)],
+    year: Annotated[int | None, Query(ge=2020, le=2100)] = None,
+    store_id: Annotated[UUID | None, Query()] = None,
+) -> HolidayWorkCandidateListResponse:
+    target_year = year if year is not None else now_utc.year
+    items: list[HolidayWorkCandidate] = await ListHolidayWorkCandidatesUseCase(
+        attendance_repo, employee_repo, store_repo, entitlement_repo
+    ).execute(principal, year=target_year, now_utc=now_utc, store_id=store_id)
+    return HolidayWorkCandidateListResponse(
+        items=[
+            HolidayWorkCandidateResponse(
+                employee_id=c.employee_id,
+                employee_code=c.employee_code,
+                employee_name=c.employee_name,
+                store_id=c.store_id,
+                store_name=c.store_name,
+                holiday_date=c.holiday_date,
+                holiday_name_es=c.holiday_name_es,
+                holiday_name_zh=c.holiday_name_zh,
+                holiday_scope=c.holiday_scope,
+                worked_minutes=c.worked_minutes,
+                worked_hours=c.worked_hours,
+                already_granted=c.already_granted,
+                granted_days=c.granted_days,
+            )
+            for c in items
+        ]
+    )
+
+
+@router.post(
+    "/holiday-comp-off/grant",
+    response_model=EmployeeEntitlementResponse,
+    status_code=status.HTTP_200_OK,
+    operation_id="grant_holiday_comp_off",
+)
+async def grant_holiday_comp_off(
+    body: GrantHolidayCompOffBody,
+    principal: Annotated[AuthenticatedPrincipal, Depends(get_current_principal)],
+    entitlement_repo: Annotated[
+        LeaveEntitlementRepository, Depends(get_leave_entitlement_repository)
+    ],
+    leave_repo: Annotated[LeaveRepository, Depends(get_leave_repository)],
+    employee_repo: Annotated[EmployeeRepository, Depends(get_employee_repository)],
+    store_repo: Annotated[StoreRepository, Depends(get_store_repository)],
+    commit: Annotated[CommitFn, Depends(get_commit_fn)],
+    now_utc: Annotated[datetime, Depends(get_utc_now)],
+) -> EmployeeEntitlementResponse:
+    view = await GrantHolidayCompOffUseCase(
+        entitlement_repo, leave_repo, employee_repo, store_repo
+    ).execute(
+        principal,
+        GrantHolidayCompOffCommand(
+            employee_id=body.employee_id,
+            holiday_date=body.holiday_date,
+            days=body.days,
+            note=body.note,
+        ),
+        now_utc=now_utc,
+    )
+    await commit()
+    return _to_entitlement_response(view)
 
 
 @router.get(

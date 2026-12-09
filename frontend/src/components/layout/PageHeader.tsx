@@ -21,7 +21,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6',
+        'flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6',
         className,
       )}
     >
@@ -33,12 +33,14 @@ export function PageHeader({
         )}
         <h1
           id={titleId}
-          className="text-2xl font-semibold tracking-tight text-slate-900"
+          className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl"
         >
           {title}
         </h1>
         {subtitle && (
-          <p className="text-sm leading-relaxed text-slate-600">{subtitle}</p>
+          <p className="hidden text-sm leading-relaxed text-slate-600 sm:block">
+            {subtitle}
+          </p>
         )}
       </div>
 

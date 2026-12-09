@@ -1764,6 +1764,71 @@
         }
       }
     },
+    "/api/v1/attendance/proxy-clock": {
+      "post": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "Proxy Clock Attendance",
+        "operationId": "proxyClockAttendance",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProxyClockAttendanceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClockAttendanceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/attendance/manual-day": {
       "post": {
         "tags": [
@@ -3198,6 +3263,161 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TeamCalendarResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leaves/holiday-work-candidates": {
+      "get": {
+        "tags": [
+          "leaves"
+        ],
+        "summary": "List Holiday Work Candidates",
+        "operationId": "list_holiday_work_candidates",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 2020
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "name": "store_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Store Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HolidayWorkCandidateListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leaves/holiday-comp-off/grant": {
+      "post": {
+        "tags": [
+          "leaves"
+        ],
+        "summary": "Grant Holiday Comp Off",
+        "operationId": "grant_holiday_comp_off",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantHolidayCompOffBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeEntitlementResponse"
                 }
               }
             }
@@ -9469,6 +9689,21 @@
             "type": "integer",
             "title": "Remaining Days"
           },
+          "comp_off_approved_days": {
+            "type": "integer",
+            "title": "Comp Off Approved Days",
+            "default": 0
+          },
+          "comp_off_pending_days": {
+            "type": "integer",
+            "title": "Comp Off Pending Days",
+            "default": 0
+          },
+          "comp_off_remaining_days": {
+            "type": "integer",
+            "title": "Comp Off Remaining Days",
+            "default": 0
+          },
           "adjustments": {
             "items": {
               "$ref": "#/components/schemas/LeaveEntitlementAdjustmentResponse"
@@ -10283,6 +10518,39 @@
         ],
         "title": "ExecutiveSummaryResponse"
       },
+      "GrantHolidayCompOffBody": {
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Employee Id"
+          },
+          "holiday_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Holiday Date"
+          },
+          "days": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "default": 1
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "holiday_date"
+        ],
+        "title": "GrantHolidayCompOffBody"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -10333,6 +10601,103 @@
           "regional"
         ],
         "title": "HolidayScope"
+      },
+      "HolidayWorkCandidateListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HolidayWorkCandidateResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "HolidayWorkCandidateListResponse"
+      },
+      "HolidayWorkCandidateResponse": {
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Employee Id"
+          },
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "employee_name": {
+            "type": "string",
+            "title": "Employee Name"
+          },
+          "store_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Store Id"
+          },
+          "store_name": {
+            "type": "string",
+            "title": "Store Name"
+          },
+          "holiday_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Holiday Date"
+          },
+          "holiday_name_es": {
+            "type": "string",
+            "title": "Holiday Name Es"
+          },
+          "holiday_name_zh": {
+            "type": "string",
+            "title": "Holiday Name Zh"
+          },
+          "holiday_scope": {
+            "$ref": "#/components/schemas/HolidayScope"
+          },
+          "worked_minutes": {
+            "type": "integer",
+            "title": "Worked Minutes"
+          },
+          "worked_hours": {
+            "type": "string",
+            "title": "Worked Hours"
+          },
+          "already_granted": {
+            "type": "boolean",
+            "title": "Already Granted"
+          },
+          "granted_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Granted Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "employee_code",
+          "employee_name",
+          "store_id",
+          "store_name",
+          "holiday_date",
+          "holiday_name_es",
+          "holiday_name_zh",
+          "holiday_scope",
+          "worked_minutes",
+          "worked_hours",
+          "already_granted"
+        ],
+        "title": "HolidayWorkCandidateResponse"
       },
       "KioskPinRequest": {
         "properties": {
@@ -11850,6 +12215,47 @@
           "total_active_employees"
         ],
         "title": "OrgChartResponse"
+      },
+      "ProxyClockAttendanceRequest": {
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Employee Id"
+          },
+          "event_type": {
+            "$ref": "#/components/schemas/AttendanceEventType"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 2,
+            "title": "Reason"
+          },
+          "store_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Id"
+          },
+          "work_mode": {
+            "$ref": "#/components/schemas/WorkMode",
+            "default": "onsite"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "event_type",
+          "reason"
+        ],
+        "title": "ProxyClockAttendanceRequest"
       },
       "PublishWeekRequest": {
         "properties": {
@@ -13441,6 +13847,26 @@
           "remaining_days": {
             "type": "integer",
             "title": "Remaining Days"
+          },
+          "comp_off_entitled_days": {
+            "type": "integer",
+            "title": "Comp Off Entitled Days",
+            "default": 0
+          },
+          "comp_off_approved_days": {
+            "type": "integer",
+            "title": "Comp Off Approved Days",
+            "default": 0
+          },
+          "comp_off_pending_days": {
+            "type": "integer",
+            "title": "Comp Off Pending Days",
+            "default": 0
+          },
+          "comp_off_remaining_days": {
+            "type": "integer",
+            "title": "Comp Off Remaining Days",
+            "default": 0
           }
         },
         "type": "object",

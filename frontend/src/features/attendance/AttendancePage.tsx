@@ -18,6 +18,7 @@ import {
   MoreHorizontal,
   PenLine,
   Settings,
+  UserCheck,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -75,6 +76,7 @@ import {
 import { BreakPolicyForm } from '@/features/attendance/BreakPolicyForm'
 import { EmployeeCombobox } from '@/components/EmployeeCombobox'
 import { ManualDayClockSheet } from '@/features/attendance/ManualDayClockSheet'
+import { ProxyClockSheet } from '@/features/attendance/ProxyClockSheet'
 import { SegmentedProgressBar } from '@/features/attendance/SegmentedProgressBar'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useClockState } from '@/features/clock/ClockStateContext'
@@ -367,6 +369,7 @@ export function AttendancePage({
   const [detailsSheetOpen, setDetailsSheetOpen] = useState(false)
   const [historySheetOpen, setHistorySheetOpen] = useState(false)
   const [manualDayOpen, setManualDayOpen] = useState(false)
+  const [proxyClockOpen, setProxyClockOpen] = useState(false)
   const [manualDayDefaultDate, setManualDayDefaultDate] = useState<
     string | undefined
   >(undefined)
@@ -1032,7 +1035,7 @@ export function AttendancePage({
       )}
 
       {/* Date & View Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/55 bg-white px-5 py-3.5 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/55 bg-white px-3.5 py-2.5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] sm:gap-3 sm:px-5 sm:py-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
@@ -1114,6 +1117,19 @@ export function AttendancePage({
             </button>
           </div>
 
+          {/* Admin Proxy Real-Time Clock button */}
+          {canCorrect && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setProxyClockOpen(true)}
+              className="h-8 bg-[#2563EB] px-3 text-xs font-medium text-white hover:bg-blue-700"
+            >
+              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('attendance.redesign.proxyClock')}
+            </Button>
+          )}
+
           {/* Settings button */}
           <Button
             type="button"
@@ -1159,13 +1175,27 @@ export function AttendancePage({
                   void handleExport('csv')
                 },
               },
+              ...(canCorrect
+                ? [
+                    {
+                      id: 'proxy-clock',
+                      label: t('attendance.redesign.proxyClock'),
+                      icon: UserCheck,
+                      iconClassName: 'text-[#2563EB]',
+                      separatorBefore: true,
+                      onSelect: () => {
+                        setProxyClockOpen(true)
+                      },
+                    },
+                  ]
+                : []),
               ...(canSelfClock || canCorrect
                 ? [
                     {
                       id: 'manual-entry',
                       label: t('attendance.redesign.manualEntry'),
                       icon: PenLine,
-                      separatorBefore: true,
+                      separatorBefore: !canCorrect,
                       onSelect: () => {
                         setManualDayDefaultDate(undefined)
                         setManualDayOpen(true)
@@ -2143,6 +2173,18 @@ export function AttendancePage({
           setLedgerRevision((v) => v + 1)
         }}
       />
+
+      {canCorrect && (
+        <ProxyClockSheet
+          open={proxyClockOpen}
+          onOpenChange={setProxyClockOpen}
+          employees={employees}
+          defaultEmployeeId={targetEmployeeId}
+          onSuccess={() => {
+            setLedgerRevision((v) => v + 1)
+          }}
+        />
+      )}
     </div>
   )
 }

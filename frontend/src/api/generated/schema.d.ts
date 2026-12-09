@@ -336,6 +336,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/proxy-clock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Proxy Clock Attendance */
+        post: operations["proxyClockAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance/manual-day": {
         parameters: {
             query?: never;
@@ -587,6 +604,40 @@ export interface paths {
         get: operations["get_team_leave_calendar"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leaves/holiday-work-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Holiday Work Candidates */
+        get: operations["list_holiday_work_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leaves/holiday-comp-off/grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grant Holiday Comp Off */
+        post: operations["grant_holiday_comp_off"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2591,6 +2642,21 @@ export interface components {
             pending_days: number;
             /** Remaining Days */
             remaining_days: number;
+            /**
+             * Comp Off Approved Days
+             * @default 0
+             */
+            comp_off_approved_days: number;
+            /**
+             * Comp Off Pending Days
+             * @default 0
+             */
+            comp_off_pending_days: number;
+            /**
+             * Comp Off Remaining Days
+             * @default 0
+             */
+            comp_off_remaining_days: number;
             /** Adjustments */
             adjustments: components["schemas"]["LeaveEntitlementAdjustmentResponse"][];
         };
@@ -2889,6 +2955,29 @@ export interface components {
             /** By Store */
             by_store: components["schemas"]["StoreReportSummaryResponse"][];
         };
+        /** GrantHolidayCompOffBody */
+        GrantHolidayCompOffBody: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /**
+             * Holiday Date
+             * Format: date
+             */
+            holiday_date: string;
+            /**
+             * Days
+             * @default 1
+             */
+            days: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2916,6 +3005,48 @@ export interface components {
          * @enum {string}
          */
         HolidayScope: "national" | "regional";
+        /** HolidayWorkCandidateListResponse */
+        HolidayWorkCandidateListResponse: {
+            /** Items */
+            items: components["schemas"]["HolidayWorkCandidateResponse"][];
+        };
+        /** HolidayWorkCandidateResponse */
+        HolidayWorkCandidateResponse: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /** Employee Code */
+            employee_code: string;
+            /** Employee Name */
+            employee_name: string;
+            /**
+             * Store Id
+             * Format: uuid
+             */
+            store_id: string;
+            /** Store Name */
+            store_name: string;
+            /**
+             * Holiday Date
+             * Format: date
+             */
+            holiday_date: string;
+            /** Holiday Name Es */
+            holiday_name_es: string;
+            /** Holiday Name Zh */
+            holiday_name_zh: string;
+            holiday_scope: components["schemas"]["HolidayScope"];
+            /** Worked Minutes */
+            worked_minutes: number;
+            /** Worked Hours */
+            worked_hours: string;
+            /** Already Granted */
+            already_granted: boolean;
+            /** Granted Days */
+            granted_days?: number | null;
+        };
         /**
          * KioskPinRequest
          * @description 4-6 digit store-tablet PIN, or null to clear. Validated in the domain (422).
@@ -3533,6 +3664,21 @@ export interface components {
             current_employee_id?: string | null;
             /** Total Active Employees */
             total_active_employees: number;
+        };
+        /** ProxyClockAttendanceRequest */
+        ProxyClockAttendanceRequest: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            event_type: components["schemas"]["AttendanceEventType"];
+            /** Reason */
+            reason: string;
+            /** Store Id */
+            store_id?: string | null;
+            /** @default onsite */
+            work_mode: components["schemas"]["WorkMode"];
         };
         /** PublishWeekRequest */
         PublishWeekRequest: {
@@ -4254,6 +4400,26 @@ export interface components {
             pending_days: number;
             /** Remaining Days */
             remaining_days: number;
+            /**
+             * Comp Off Entitled Days
+             * @default 0
+             */
+            comp_off_entitled_days: number;
+            /**
+             * Comp Off Approved Days
+             * @default 0
+             */
+            comp_off_approved_days: number;
+            /**
+             * Comp Off Pending Days
+             * @default 0
+             */
+            comp_off_pending_days: number;
+            /**
+             * Comp Off Remaining Days
+             * @default 0
+             */
+            comp_off_remaining_days: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -5313,6 +5479,41 @@ export interface operations {
             };
         };
     };
+    proxyClockAttendance: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Tenant-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProxyClockAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClockAttendanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     recordManualAttendanceDay: {
         parameters: {
             query?: never;
@@ -5899,6 +6100,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamCalendarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_holiday_work_candidates: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                store_id?: string | null;
+            };
+            header?: {
+                "X-Tenant-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolidayWorkCandidateListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grant_holiday_comp_off: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Tenant-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantHolidayCompOffBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeEntitlementResponse"];
                 };
             };
             /** @description Validation Error */

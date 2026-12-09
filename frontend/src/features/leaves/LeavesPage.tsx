@@ -33,6 +33,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { TruncatedText } from '@/components/ui/tooltip'
 import { AssignLeaveSheet } from '@/features/leaves/AssignLeaveSheet'
+import { HolidayCompOffPanel } from '@/features/leaves/HolidayCompOffPanel'
 import { LeaveEntitlementDialog } from '@/features/leaves/LeaveEntitlementDialog'
 import { PendingApprovalsPanel } from '@/features/leaves/PendingApprovalsPanel'
 import { TeamCalendarGantt } from '@/features/leaves/TeamCalendarGantt'
@@ -585,6 +586,12 @@ function LeavesWorkspace({
       matchingBalance &&
       naturalDaysPreview > 0 &&
       naturalDaysPreview > matchingBalance.remaining_days,
+  )
+  const compOffExceeded = Boolean(
+    createType === 'day_off' &&
+      matchingBalance &&
+      naturalDaysPreview > 0 &&
+      naturalDaysPreview > (matchingBalance.comp_off_remaining_days ?? 0),
   )
 
   const missingFieldLabels = useMemo(() => {
@@ -1168,7 +1175,14 @@ function LeavesWorkspace({
       )}
 
       {activeTab === 'approvals' && canReview && (
-        <PendingApprovalsPanel
+        <div className="space-y-4">
+          <HolidayCompOffPanel
+            year={year}
+            onGranted={() => {
+              void refreshAllLeaves()
+            }}
+          />
+          <PendingApprovalsPanel
           requests={approvalRequests}
           loading={approvalLoading}
           role={role}
@@ -1186,7 +1200,8 @@ function LeavesWorkspace({
           onQuickApprove={(req) => void handleQuickApprove(req)}
           onSelectRequest={openRequestDetail}
           onSwitchToAllHistory={() => setActiveTab('absences')}
-        />
+          />
+        </div>
       )}
 
       {activeTab === 'attendance' && (
@@ -1288,8 +1303,8 @@ function LeavesWorkspace({
 
         {/* Right Content: 4 KPIs (remaining + approved + pending = entitled) + 12-month Calendar */}
         <div className="space-y-4 lg:col-span-9">
-          {/* 4 KPI Cards */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {/* 5 KPI Cards (4 Vacation + 1 Independent Comp-Off) */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="text-xs font-medium text-slate-500">
                 {t('leaves.kpi.remaining')}
@@ -1337,7 +1352,29 @@ function LeavesWorkspace({
                 </span>
               </div>
             </div>
+
+            <div className="col-span-2 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 lg:col-span-1">
+              <div className="text-xs font-medium text-emerald-800">
+                {t('leaves.kpi.compOffRemaining')}
+              </div>
+              <div className="mt-1.5 text-2xl font-semibold text-emerald-700 tabular-nums">
+                {balance ? (balance.comp_off_remaining_days ?? 0) : '—'}{' '}
+                <span className="text-xs font-normal text-emerald-700/80">
+                  / {balance ? (balance.comp_off_entitled_days ?? 0) : '—'}{' '}
+                  {t('leaves.kpi.daysUnit')}
+                </span>
+              </div>
+            </div>
           </div>
+
+          {canReview && (
+            <HolidayCompOffPanel
+              year={year}
+              onGranted={() => {
+                void refreshAllLeaves()
+              }}
+            />
+          )}
 
           {/* 12-Month Full-Year Calendar */}
           <div className="rounded-md border border-slate-200 bg-white p-4">
@@ -1754,6 +1791,17 @@ function LeavesWorkspace({
                   {t('leaves.createDrawer.validation.vacationExceeded', {
                     requested: naturalDaysPreview,
                     remaining: matchingBalance.remaining_days,
+                  })}
+                </span>
+              </InlineNotice>
+            )}
+
+            {compOffExceeded && matchingBalance && (
+              <InlineNotice tone="warning">
+                <span className="tabular-nums">
+                  {t('leaves.createDrawer.validation.compOffExceeded', {
+                    requested: naturalDaysPreview,
+                    remaining: matchingBalance.comp_off_remaining_days ?? 0,
                   })}
                 </span>
               </InlineNotice>

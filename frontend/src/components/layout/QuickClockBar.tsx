@@ -5,20 +5,24 @@ import { UserAvatar } from '@/components/ui/user-avatar'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useClockState } from '@/features/clock/ClockStateContext'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n'
+import { formatDurationHhMm } from '@/lib/spain'
 import { cn } from '@/lib/utils'
 
 interface QuickClockBarProps {
   onOpenProfile?: () => void
+  onOpenAttendance?: () => void
   onOpenCommandPalette?: () => void
 }
 
 export function QuickClockBar({
   onOpenProfile,
+  onOpenAttendance,
   onOpenCommandPalette,
 }: QuickClockBarProps) {
   const { t, i18n } = useTranslation()
   const { activeTenant, signOut } = useAuth()
-  const { employee, clockState } = useClockState()
+  const { employee, clockState, hasEmployeeProfile, liveWorkedMinutes } =
+    useClockState()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const isMac =
@@ -52,8 +56,42 @@ export function QuickClockBar({
     }
   }, [menuOpen])
 
+  const clockStatus = clockState?.status ?? 'not_clocked_in'
+  const isActiveShift =
+    hasEmployeeProfile &&
+    (clockStatus === 'working' ||
+      clockStatus === 'remote' ||
+      clockStatus === 'on_break')
+  const isOnBreak = clockStatus === 'on_break'
+
   return (
     <div className="relative flex shrink-0 items-center gap-2 sm:gap-3">
+      {/* Mobile-Only Compact Active-Shift Pill (only shown when working or on break) */}
+      {isActiveShift && (
+        <button
+          type="button"
+          onClick={() => onOpenAttendance?.()}
+          aria-label={t('clock.mobilePillAria', {
+            duration: formatDurationHhMm(liveWorkedMinutes),
+          })}
+          className={cn(
+            'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none lg:hidden',
+            isOnBreak
+              ? 'border-amber-400/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+              : 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30',
+          )}
+        >
+          <span
+            className={cn(
+              'h-2 w-2 rounded-full',
+              isOnBreak ? 'bg-amber-400' : 'animate-pulse bg-emerald-400',
+            )}
+            aria-hidden="true"
+          />
+          <span>{formatDurationHhMm(liveWorkedMinutes)}</span>
+        </button>
+      )}
+
       {/* Global Quick Search Trigger (Ctrl/Cmd+K) */}
       {onOpenCommandPalette && (
         <>
@@ -81,9 +119,9 @@ export function QuickClockBar({
         </>
       )}
 
-      {/* Low-Key Segmented Language Switcher */}
+      {/* Low-Key Segmented Language Switcher (Desktop header; moved to drawer on mobile) */}
       <div
-        className="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-slate-900 p-0.5 lg:border lg:border-slate-200/80 lg:bg-slate-100/90"
+        className="hidden shrink-0 items-center gap-0.5 rounded-lg border border-slate-200/80 bg-slate-100/90 p-0.5 lg:inline-flex"
         role="group"
         aria-label={t('locale.label')}
       >

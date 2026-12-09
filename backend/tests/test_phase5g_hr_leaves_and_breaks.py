@@ -223,7 +223,7 @@ def test_leave_entitlements_floor_adjustments_and_rbac(tmp_path: Path) -> None:
     )
     assert r_low_total.status_code == 422
 
-    # Valid single adjustment: 30 base + 3 carryover + 2 comp_off = 35
+    # Valid single adjustment: 30 base + 3 carryover = 33 vacation + 2 independent comp_off
     r_put = client.put(
         f"/api/v1/leaves/entitlements/{emp1.id}",
         headers=hr_headers,
@@ -237,8 +237,10 @@ def test_leave_entitlements_floor_adjustments_and_rbac(tmp_path: Path) -> None:
     )
     assert r_put.status_code == 200
     data = r_put.json()
-    assert data["entitled_days"] == 35
-    assert data["remaining_days"] == 35
+    assert data["entitled_days"] == 33
+    assert data["remaining_days"] == 33
+    assert data["comp_off_days"] == 2
+    assert data["comp_off_remaining_days"] == 2
     assert len(data["adjustments"]) == 1
     assert data["adjustments"][0]["delta_days"] == 5
     assert data["adjustments"][0]["previous_total_days"] == 30
@@ -250,7 +252,9 @@ def test_leave_entitlements_floor_adjustments_and_rbac(tmp_path: Path) -> None:
         headers=emp1_headers,
     )
     assert r_bal.status_code == 200
-    assert r_bal.json()["entitled_days"] == 35
+    assert r_bal.json()["entitled_days"] == 33
+    assert r_bal.json()["comp_off_entitled_days"] == 2
+    assert r_bal.json()["comp_off_remaining_days"] == 2
 
     # Bulk update for Store A
     r_bulk = client.post(
@@ -873,6 +877,20 @@ def test_p1_p2_red_team_regressions(tmp_path: Path) -> None:
                 updated_at=t0,
             ),
         ]
+    )
+    assert (
+        client.put(
+            f"/api/v1/leaves/entitlements/{emp1.id}",
+            headers=hr_headers,
+            json={
+                "year": 2026,
+                "base_vacation_days": 30,
+                "carryover_days": 0,
+                "comp_off_days": 1,
+                "reason": "Grant 1 comp-off day before direct assignment",
+            },
+        ).status_code
+        == 200
     )
     r_assign = client.post(
         "/api/v1/leaves/assign",
