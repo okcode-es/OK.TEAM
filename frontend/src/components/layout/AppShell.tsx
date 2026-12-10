@@ -391,12 +391,22 @@ export function AppShell({
           >
             {!collapsed && (
               <div className="flex min-w-0 items-center gap-2.5 px-1">
-                <span
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#2563EB] text-xs font-bold text-white"
+                <svg
+                  className="h-6 w-6 shrink-0"
+                  viewBox="0 0 256 256"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
                   aria-hidden="true"
                 >
-                  ok
-                </span>
+                  <path
+                    d="M44.3 66.3 A104 104 0 0 1 189.7 44.3 L106 128 Z"
+                    fill="#2563EB"
+                  />
+                  <path
+                    d="M218.0 76.0 A104 104 0 1 1 26.0 108.0 L106 188 Z"
+                    fill="#2563EB"
+                  />
+                </svg>
                 <span
                   translate="no"
                   className="truncate text-sm font-semibold tracking-tight text-white"
@@ -772,12 +782,22 @@ export function AppShell({
               >
                 <SheetHeader className="border-b border-slate-800 px-4 py-3.5">
                   <SheetTitle className="flex items-center gap-2 text-sm font-semibold text-white">
-                    <span
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#2563EB] text-xs font-bold text-white"
+                    <svg
+                      className="h-6 w-6 shrink-0"
+                      viewBox="0 0 256 256"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
                       aria-hidden="true"
                     >
-                      ok
-                    </span>
+                      <path
+                        d="M44.3 66.3 A104 104 0 0 1 189.7 44.3 L106 128 Z"
+                        fill="#2563EB"
+                      />
+                      <path
+                        d="M218.0 76.0 A104 104 0 1 1 26.0 108.0 L106 188 Z"
+                        fill="#2563EB"
+                      />
+                    </svg>
                     {t('brand')}
                   </SheetTitle>
                 </SheetHeader>
