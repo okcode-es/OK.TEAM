@@ -23,52 +23,22 @@ const DEV_PRESETS = [
 function BrandMark() {
   return (
     <div className="flex items-center gap-2.5">
-      <span
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#2563EB] shadow-xs"
+      <svg
+        className="h-8 w-8 shrink-0"
+        viewBox="0 0 256 256"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
       >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <rect
-            x="3.5"
-            y="3.5"
-            width="7.5"
-            height="7.5"
-            rx="2"
-            fill="white"
-          />
-          <rect
-            x="13"
-            y="3.5"
-            width="7.5"
-            height="7.5"
-            rx="2"
-            fill="white"
-            fillOpacity="0.65"
-          />
-          <rect
-            x="3.5"
-            y="13"
-            width="7.5"
-            height="7.5"
-            rx="2"
-            fill="white"
-            fillOpacity="0.65"
-          />
-          <path
-            d="M14.2 16.8L16.2 18.8L20 14.5"
-            stroke="white"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
+        <path
+          d="M41.4 70.4 A104 104 0 0 1 193.7 47.3 L106 135 Z"
+          fill="#2563EB"
+        />
+        <path
+          d="M215.4 71.6 A104 104 0 1 1 27.2 102.2 L106 181 Z"
+          fill="#2563EB"
+        />
+      </svg>
       <span
         translate="no"
         className="text-base font-semibold tracking-tight"
