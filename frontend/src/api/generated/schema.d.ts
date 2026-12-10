@@ -2216,6 +2216,13 @@ export interface components {
             total_paid_break_minutes: number;
             /** Total Auto Deducted Break Minutes */
             total_auto_deducted_break_minutes: number;
+            /**
+             * Total Extended Break Minutes
+             * @default 0
+             */
+            total_extended_break_minutes: number;
+            /** Extended Break Reason */
+            extended_break_reason?: string | null;
             review_status: components["schemas"]["AttendanceDayReviewStatus"] | null;
         };
         /** DashboardAnnouncementSummaryResponse */
@@ -4527,6 +4534,13 @@ export interface components {
             has_open_break: boolean;
             /** Source Event Ids */
             source_event_ids: string[];
+            /**
+             * Extended Break Minutes
+             * @default 0
+             */
+            extended_break_minutes: number;
+            /** Extended Break Reason */
+            extended_break_reason?: string | null;
         };
     };
     responses: never;

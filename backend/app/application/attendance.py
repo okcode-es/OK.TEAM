@@ -1187,6 +1187,9 @@ class GetAttendanceLedgerUseCase:
             )
             if did_mutate:
                 has_mutations = True
+            contract_daily_mins = int(
+                (emp.contracted_weekly_hours * Decimal(60) / Decimal(5)).to_integral_value()
+            )
             report = evaluate_attendance_ledger(
                 employee_id=emp.id,
                 events=emp_events,
@@ -1197,6 +1200,7 @@ class GetAttendanceLedgerUseCase:
                 date_to=date_to,
                 break_policy=eff_policy,
                 now_utc=now_utc,
+                target_daily_minutes=contract_daily_mins,
             )
 
             spanned_months = set(range_months)
@@ -1247,9 +1251,6 @@ class GetAttendanceLedgerUseCase:
                     ).date()
                     shifts_by_date[sh_local_date].append(sh.net_minutes)
 
-            contract_daily_mins = int(
-                (emp.contracted_weekly_hours * Decimal(60) / Decimal(5)).to_integral_value()
-            )
             updated_summaries = []
             for summary in report.daily_summaries:
                 if summary.local_date in shifts_by_date:

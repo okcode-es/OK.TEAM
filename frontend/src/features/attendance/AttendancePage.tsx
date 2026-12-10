@@ -1503,9 +1503,20 @@ export function AttendancePage({
 
                       {/* 6. Breaks */}
                       <TableCell className="text-xs whitespace-nowrap text-slate-700 tabular-nums">
-                        {row.effectiveBreakMinutes > 0
-                          ? formatCompactHours(row.effectiveBreakMinutes)
-                          : '—'}
+                        <div className="flex flex-col gap-0.5">
+                          <span>
+                            {row.effectiveBreakMinutes > 0
+                              ? formatCompactHours(row.effectiveBreakMinutes)
+                              : '—'}
+                          </span>
+                          {(row.summary?.total_extended_break_minutes ?? 0) > 0 && (
+                            <span className="text-[11px] font-medium text-amber-700">
+                              {t('attendance.redesign.extendedBreakShort', {
+                                minutes: row.summary?.total_extended_break_minutes,
+                              })}
+                            </span>
+                          )}
+                        </div>
                       </TableCell>
 
                       {/* 7. Absence / Leave */}
@@ -1712,7 +1723,9 @@ export function AttendancePage({
                             <span>
                               {seg.type === 'work'
                                 ? t('attendance.redesign.legendWork')
-                                : `${t('attendance.redesign.legendBreak')} (${seg.is_paid ? t('attendance.redesign.paid') : t('attendance.redesign.unpaid')})`}
+                                : seg.is_paid
+                                  ? `${t('attendance.redesign.legendBreak')} (${t('attendance.redesign.paid')})`
+                                  : t('attendance.redesign.legendBreak')}
                             </span>
                             <span>
                               {formatTimeHm(seg.start_at, locale, storeTimeZone)}
@@ -1732,6 +1745,14 @@ export function AttendancePage({
                       <div className="text-[11px] text-amber-800 tabular-nums">
                         {t('attendance.redesign.autoDeductedBreakNote', {
                           minutes: d.summary?.total_auto_deducted_break_minutes,
+                        })}
+                      </div>
+                    )}
+
+                    {(d.summary?.total_extended_break_minutes ?? 0) > 0 && (
+                      <div className="text-[11px] text-amber-800 tabular-nums">
+                        {t('attendance.redesign.extendedBreakNote', {
+                          minutes: d.summary?.total_extended_break_minutes,
                         })}
                       </div>
                     )}
@@ -1799,16 +1820,16 @@ export function AttendancePage({
                       min
                     </span>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-slate-600">
-                      {t('attendance.redesign.breakPaidStatus')}
-                    </span>
-                    <span className="font-medium text-slate-900">
-                      {ledger.effective_break_policy.is_paid
-                        ? t('attendance.redesign.paid')
-                        : t('attendance.redesign.unpaid')}
-                    </span>
-                  </div>
+                  {ledger.effective_break_policy.is_paid && (
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-600">
+                        {t('attendance.redesign.breakPaidStatus')}
+                      </span>
+                      <span className="font-medium text-slate-900">
+                        {t('attendance.redesign.paid')}
+                      </span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="text-xs text-slate-600">—</p>
@@ -1903,6 +1924,13 @@ export function AttendancePage({
                       {selectedDayRow.effectiveBreakMinutes} min
                     </span>
                   </div>
+                  {(selectedDayRow.summary?.total_extended_break_minutes ?? 0) > 0 && (
+                    <div className="mt-1.5 text-[11px] font-medium text-amber-800 tabular-nums">
+                      {t('attendance.redesign.extendedBreakNote', {
+                        minutes: selectedDayRow.summary?.total_extended_break_minutes,
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Chronological Segments */}
@@ -1921,7 +1949,9 @@ export function AttendancePage({
                             <span className="font-medium text-slate-800">
                               {seg.type === 'work'
                                 ? t('attendance.redesign.legendWork')
-                                : `${t('attendance.redesign.legendBreak')} (${seg.is_paid ? t('attendance.redesign.paid') : t('attendance.redesign.unpaid')})`}
+                                : seg.is_paid
+                                  ? `${t('attendance.redesign.legendBreak')} (${t('attendance.redesign.paid')})`
+                                  : t('attendance.redesign.legendBreak')}
                             </span>
                             <span className="text-slate-600">
                               {formatTimeHm(seg.start_at, locale, storeTimeZone)}

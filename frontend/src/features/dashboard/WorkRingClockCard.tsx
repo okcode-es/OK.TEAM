@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { CalendarPlus, Clock, Coffee, Laptop, MapPin, Pause, Play, Square } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { TodayClockSegmentResponse, WorkMode } from '@/api/types'
+import type { AttendanceEventType, TodayClockSegmentResponse, WorkMode } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -15,6 +17,7 @@ import {
 import { ManualDayClockSheet } from '@/features/attendance/ManualDayClockSheet'
 import { useClockState } from '@/features/clock/ClockStateContext'
 import { formatDurationHhMm } from '@/lib/spain'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 interface RingGaugeProps {
@@ -99,6 +102,59 @@ function formatTimeShort(
   }).format(date)
 }
 
+function formatNowHhMm(timeZone: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone,
+  }).format(new Date())
+}
+
+function localTodayHhMmToUtcIso(hhmm: string, timeZone: string): string | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm.trim())
+  if (!match) return null
+  const targetH = Number(match[1])
+  const targetM = Number(match[2])
+  const now = new Date()
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone,
+  }).formatToParts(now)
+  const year = Number(parts.find((p) => p.type === 'year')?.value)
+  const month = Number(parts.find((p) => p.type === 'month')?.value)
+  const day = Number(parts.find((p) => p.type === 'day')?.value)
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+    return null
+  }
+  // Iteratively resolve exact UTC instant for local wall-clock time in timeZone (DST-safe).
+  let guessMs = Date.UTC(year, month - 1, day, targetH, targetM, 0, 0)
+  for (let i = 0; i < 3; i += 1) {
+    const tzParts = new Intl.DateTimeFormat('en-GB', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone,
+    }).formatToParts(new Date(guessMs))
+    const gY = Number(tzParts.find((p) => p.type === 'year')?.value)
+    const gMo = Number(tzParts.find((p) => p.type === 'month')?.value)
+    const gD = Number(tzParts.find((p) => p.type === 'day')?.value)
+    const gH = Number(tzParts.find((p) => p.type === 'hour')?.value)
+    const gMi = Number(tzParts.find((p) => p.type === 'minute')?.value)
+    const desiredAsUtc = Date.UTC(year, month - 1, day, targetH, targetM, 0, 0)
+    const shownAsUtc = Date.UTC(gY, gMo - 1, gD, gH, gMi, 0, 0)
+    const diffMs = desiredAsUtc - shownAsUtc
+    if (diffMs === 0) break
+    guessMs += diffMs
+  }
+  return new Date(guessMs).toISOString()
+}
+
 export function WorkRingClockCard() {
   const { t, i18n } = useTranslation()
   const {
@@ -117,6 +173,28 @@ export function WorkRingClockCard() {
   const isEs = locale.startsWith('es')
   const timeZone = 'Europe/Madrid'
   const [manualOpen, setManualOpen] = useState(false)
+  const [timeInputMode, setTimeInputMode] = useState<'live' | 'manual'>('live')
+  const [manualTimeHhMm, setManualTimeHhMm] = useState<string>(() =>
+    formatNowHhMm(timeZone),
+  )
+
+  const handlePunchClick = async (
+    eventType: Exclude<AttendanceEventType, 'correction'>,
+  ) => {
+    if (timeInputMode === 'live') {
+      await performClockAction(eventType)
+      return
+    }
+    const utcIso = localTodayHhMmToUtcIso(manualTimeHhMm, timeZone)
+    if (!utcIso) {
+      toast.error(t('clock.manualPanel.invalidTime'))
+      return
+    }
+    const ok = await performClockAction(eventType, utcIso)
+    if (ok) {
+      setManualTimeHhMm(formatNowHhMm(timeZone))
+    }
+  }
 
   const status = clockState?.status ?? 'not_clocked_in'
   const isWorking = status === 'working' || status === 'remote'
@@ -134,13 +212,11 @@ export function WorkRingClockCard() {
 
   const effectiveRuleSummary = useMemo(() => {
     if (!effectivePolicy) return null
-    const paidText = effectivePolicy.is_paid
+    const paidSuffix = effectivePolicy.is_paid
       ? isEs
-        ? 'Retribuido'
-        : '带薪'
-      : isEs
-        ? 'No retribuido'
-        : '不计薪'
+        ? ' · Retribuido'
+        : ' · 带薪'
+      : ''
     if (
       effectivePolicy.break_mode === 'fixed_window' &&
       effectivePolicy.windows.length > 0
@@ -149,16 +225,16 @@ export function WorkRingClockCard() {
         .map((w) => `${w.start}–${w.end}`)
         .join(', ')
       return isEs
-        ? `Pausa programada: ${winStr} · ${paidText}`
-        : `午休时段：${winStr} · ${paidText}`
+        ? `Pausa programada: ${winStr}${paidSuffix}`
+        : `午休时段：${winStr}${paidSuffix}`
     }
     const mins =
       effectivePolicy.effective_duration_minutes ??
       effectivePolicy.duration_minutes ??
       30
     return isEs
-      ? `Descanso previsto: ${mins} min · ${paidText}`
-      : `预设休息：${mins} 分钟 · ${paidText}`
+      ? `Descanso previsto: ${mins} min${paidSuffix}`
+      : `预设休息：${mins} 分钟${paidSuffix}`
   }, [effectivePolicy, isEs])
 
   const countdownFormatted = useMemo(() => {
@@ -237,6 +313,70 @@ export function WorkRingClockCard() {
           </div>
         )}
 
+        {/* Live vs Manual Time Mode Switcher */}
+        <div className="space-y-2">
+          <div
+            className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200/80 bg-slate-100/80 p-0.5"
+            role="group"
+            aria-label={t('clock.manualPanel.modeManual')}
+          >
+            <button
+              type="button"
+              disabled={clockBusy}
+              aria-pressed={timeInputMode === 'live'}
+              onClick={() => setTimeInputMode('live')}
+              className={cn(
+                'h-7 rounded-md text-xs font-medium transition-colors',
+                timeInputMode === 'live'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900',
+              )}
+            >
+              {t('clock.manualPanel.modeLive')}
+            </button>
+            <button
+              type="button"
+              disabled={clockBusy}
+              aria-pressed={timeInputMode === 'manual'}
+              onClick={() => {
+                setTimeInputMode('manual')
+                setManualTimeHhMm(formatNowHhMm(timeZone))
+              }}
+              className={cn(
+                'h-7 rounded-md text-xs font-medium transition-colors',
+                timeInputMode === 'manual'
+                  ? 'bg-white text-[#2563EB] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900',
+              )}
+            >
+              {t('clock.manualPanel.modeManual')}
+            </button>
+          </div>
+
+          {timeInputMode === 'manual' && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-200/80 bg-blue-50/40 px-3 py-2">
+              <Label
+                htmlFor="clock-panel-manual-time"
+                className="text-xs font-medium text-slate-700"
+              >
+                {isClockedOut
+                  ? t('clock.manualPanel.clockInLabel')
+                  : isWorking
+                    ? t('clock.manualPanel.breakOrOutLabel')
+                    : t('clock.manualPanel.resumeOrOutLabel')}
+              </Label>
+              <Input
+                id="clock-panel-manual-time"
+                type="time"
+                value={manualTimeHhMm}
+                onChange={(e) => setManualTimeHhMm(e.target.value)}
+                disabled={clockBusy}
+                className="h-8 w-28 border-slate-200 bg-white text-xs tabular-nums"
+              />
+            </div>
+          )}
+        </div>
+
         {/* State-Locked Clock Actions */}
         <div className="flex flex-wrap items-center gap-2">
           {isClockedOut && (
@@ -271,7 +411,7 @@ export function WorkRingClockCard() {
                 type="button"
                 size="sm"
                 disabled={clockBusy}
-                onClick={() => void performClockAction('clock_in')}
+                onClick={() => void handlePunchClick('clock_in')}
                 className="h-9 flex-1 bg-[#2563EB] text-xs text-white hover:bg-blue-700"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -287,7 +427,7 @@ export function WorkRingClockCard() {
                 size="sm"
                 variant="outline"
                 disabled={clockBusy}
-                onClick={() => void performClockAction('break_start')}
+                onClick={() => void handlePunchClick('break_start')}
                 className="h-9 flex-1 border-amber-200 bg-amber-50 text-xs text-amber-800 hover:bg-amber-100"
               >
                 <Pause className="h-3.5 w-3.5" aria-hidden="true" />
@@ -298,7 +438,7 @@ export function WorkRingClockCard() {
                 size="sm"
                 variant="outline"
                 disabled={clockBusy}
-                onClick={() => void performClockAction('clock_out')}
+                onClick={() => void handlePunchClick('clock_out')}
                 className="h-9 flex-1 border-rose-200 bg-rose-50 text-xs text-rose-700 hover:bg-rose-100"
               >
                 <Square className="h-3.5 w-3.5" aria-hidden="true" />
@@ -314,7 +454,7 @@ export function WorkRingClockCard() {
                 size="sm"
                 variant="outline"
                 disabled={clockBusy}
-                onClick={() => void performClockAction('break_end')}
+                onClick={() => void handlePunchClick('break_end')}
                 className="h-9 flex-1 border-amber-200 bg-amber-50 text-xs text-amber-800 hover:bg-amber-100"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -325,7 +465,7 @@ export function WorkRingClockCard() {
                 size="sm"
                 variant="outline"
                 disabled={clockBusy}
-                onClick={() => void performClockAction('clock_out')}
+                onClick={() => void handlePunchClick('clock_out')}
                 className="h-9 flex-1 border-rose-200 bg-rose-50 text-xs text-rose-700 hover:bg-rose-100"
               >
                 <Square className="h-3.5 w-3.5" aria-hidden="true" />

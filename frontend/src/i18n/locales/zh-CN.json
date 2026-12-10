@@ -589,8 +589,9 @@
       "clearSelection": "取消",
       "periodBreakdownTitle": "周期分段工时明细",
       "paid": "计薪",
-      "unpaid": "不计薪",
       "autoDeductedBreakNote": "含系统自动扣除休息 {{minutes}} 分钟",
+      "extendedBreakNote": "含延长了休息时间 +{{minutes}} 分钟",
+      "extendedBreakShort": "延长休息 +{{minutes}}m",
       "historyTitle": "排班与休息策略历史",
       "effectiveBreakPolicy": "当前生效休息策略",
       "inheritanceSource": "继承来源",
@@ -1211,6 +1212,14 @@
       "pause": "暂停休息",
       "resume": "恢复工作",
       "clockOut": "下班签退"
+    },
+    "manualPanel": {
+      "modeLive": "实时打卡",
+      "modeManual": "手动输入时间",
+      "clockInLabel": "上班时间",
+      "breakOrOutLabel": "休息开始 / 下班时间",
+      "resumeOrOutLabel": "结束休息 / 下班时间",
+      "invalidTime": "请输入有效时间 (HH:MM)"
     }
   },
   "mobile": {

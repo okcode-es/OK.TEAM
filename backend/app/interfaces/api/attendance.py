@@ -184,6 +184,8 @@ class WorkSessionResponse(BaseModel):
     is_open: bool
     has_open_break: bool
     source_event_ids: list[UUID]
+    extended_break_minutes: int = 0
+    extended_break_reason: str | None = None
 
 
 class AttendanceSegmentResponse(BaseModel):
@@ -233,6 +235,8 @@ class DailyAttendanceSummaryResponse(BaseModel):
     daily_limit_minutes: int
     total_paid_break_minutes: int
     total_auto_deducted_break_minutes: int
+    total_extended_break_minutes: int = 0
+    extended_break_reason: str | None = None
     review_status: AttendanceDayReviewStatus | None
 
 
@@ -309,6 +313,8 @@ def _to_session_response(session: WorkSession) -> WorkSessionResponse:
         is_open=session.is_open,
         has_open_break=session.has_open_break,
         source_event_ids=list(session.source_event_ids),
+        extended_break_minutes=session.extended_break_minutes,
+        extended_break_reason=session.extended_break_reason,
     )
 
 
@@ -353,6 +359,8 @@ def _to_daily_summary_response(summary: DailyAttendanceSummary) -> DailyAttendan
         daily_limit_minutes=summary.daily_limit_minutes,
         total_paid_break_minutes=summary.total_paid_break_minutes,
         total_auto_deducted_break_minutes=summary.total_auto_deducted_break_minutes,
+        total_extended_break_minutes=summary.total_extended_break_minutes,
+        extended_break_reason=summary.extended_break_reason,
         review_status=summary.review_status,
     )
 

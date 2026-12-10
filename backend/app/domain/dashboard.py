@@ -14,10 +14,11 @@ from uuid import UUID
 
 from app.domain.attendance import (
     AttendanceEvent,
-    AttendanceEventType,
+    SegmentType,
     WorkMode,
     fold_attendance_events,
 )
+from app.domain.break_policies import EffectiveBreakPolicy
 
 
 class WhoIsInStatus(StrEnum):
@@ -180,80 +181,38 @@ def build_today_clock_segments(
     events: list[AttendanceEvent],
     local_today: date,
     now_utc: datetime,
+    *,
+    break_policy: EffectiveBreakPolicy | None = None,
+    target_daily_minutes: int | None = None,
 ) -> tuple[TodayClockSegment, ...]:
     """Derive today's chronological work/break segments from folded attendance events."""
-    sessions = fold_attendance_events(employee_id, events)
+    sessions = fold_attendance_events(
+        employee_id,
+        events,
+        break_policy=break_policy,
+        now_utc=now_utc,
+        target_daily_minutes=target_daily_minutes,
+    )
     event_by_id = {ev.id: ev for ev in events}
-    now = now_utc.astimezone(UTC)
     segments: list[TodayClockSegment] = []
 
     for session in sessions:
         if session.local_date != local_today and not session.is_open:
             continue
-        seg_start: datetime | None = None
-        in_break = False
         work_mode = WorkMode.ONSITE
-
         for eid in session.source_event_ids:
             ev = event_by_id.get(eid)
-            if ev is None:
-                continue
-            punch_type = (
-                AttendanceEventType(ev.corrected_event_type.value)
-                if ev.event_type == AttendanceEventType.CORRECTION
-                and ev.corrected_event_type is not None
-                else ev.event_type
-            )
-            ts = ev.occurred_at_utc.astimezone(UTC)
-
-            if punch_type == AttendanceEventType.CLOCK_IN:
+            if ev is not None:
                 work_mode = ev.work_mode
-                seg_start = ts
-                in_break = False
-            elif punch_type == AttendanceEventType.BREAK_START and seg_start is not None:
-                segments.append(
-                    TodayClockSegment(
-                        kind="work",
-                        start_utc=seg_start,
-                        end_utc=ts,
-                        duration_minutes=max(0, int((ts - seg_start).total_seconds()) // 60),
-                        work_mode=work_mode,
-                    )
-                )
-                seg_start = ts
-                in_break = True
-            elif punch_type == AttendanceEventType.BREAK_END and seg_start is not None:
-                segments.append(
-                    TodayClockSegment(
-                        kind="break",
-                        start_utc=seg_start,
-                        end_utc=ts,
-                        duration_minutes=max(0, int((ts - seg_start).total_seconds()) // 60),
-                        work_mode=work_mode,
-                    )
-                )
-                seg_start = ts
-                in_break = False
-            elif punch_type == AttendanceEventType.CLOCK_OUT and seg_start is not None:
-                segments.append(
-                    TodayClockSegment(
-                        kind="work",
-                        start_utc=seg_start,
-                        end_utc=ts,
-                        duration_minutes=max(0, int((ts - seg_start).total_seconds()) // 60),
-                        work_mode=work_mode,
-                    )
-                )
-                seg_start = None
-                in_break = False
+                break
 
-        if seg_start is not None:
+        for seg in session.segments:
             segments.append(
                 TodayClockSegment(
-                    kind="break" if in_break else "work",
-                    start_utc=seg_start,
-                    end_utc=None,
-                    duration_minutes=max(0, int((now - seg_start).total_seconds()) // 60),
+                    kind="break" if seg.type == SegmentType.BREAK else "work",
+                    start_utc=seg.start_at.astimezone(UTC),
+                    end_utc=seg.end_at.astimezone(UTC) if seg.end_at is not None else None,
+                    duration_minutes=seg.duration_minutes,
                     work_mode=work_mode,
                 )
             )
