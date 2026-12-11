@@ -21,10 +21,14 @@ const DEV_PRESETS = [
   { labelKey: 'auth.devPresets.accountant', email: 'gestoria@asesoria.es' },
 ] as const
 
-function BrandMark() {
+function BrandMark({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
   return (
     <div className="flex items-center gap-2.5">
-      <ComplianceSealIcon variant="standard" className="h-8 w-8 shrink-0" />
+      <ComplianceSealIcon
+        variant="standard"
+        tone={tone}
+        className="h-8 w-8 shrink-0"
+      />
       <span
         translate="no"
         className="text-base font-semibold tracking-tight"
@@ -153,7 +157,7 @@ export function LoginPage() {
         <LoginFluidBackdrop />
 
         <div className="relative z-10">
-          <BrandMark />
+          <BrandMark tone="dark" />
         </div>
 
         <div className="relative z-10 my-auto max-w-md space-y-8 py-12">
@@ -196,7 +200,7 @@ export function LoginPage() {
         {/* Mobile Top Bar (< lg) */}
         <header className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 lg:hidden">
           <div className="text-slate-900">
-            <BrandMark />
+            <BrandMark tone="light" />
           </div>
           {renderLocaleSwitcher()}
         </header>

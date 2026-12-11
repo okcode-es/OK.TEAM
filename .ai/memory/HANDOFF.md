@@ -2,7 +2,7 @@
 
 > 硬限 `<= 5 KB`（仅保留最近 2 次交付 + 当前待办/运维项）。更早历史已归档至 [.ai/memory/archive/](archive/)。
 
-## 1. Spanish Holiday Names Localization (`bugfix/es-holiday-names`, 2026-12-11)
+## 1. Spanish Holiday Names + Dark-Surface Logo & Favicon Contrast (`bugfix/es-holiday-names`, 2026-12-11)
 
 - **Natural Spanish Holiday Names (`backend/app/domain/holidays.py`)**: Replaced stiff BOE official/ecclesiastical phrasing with idiomatic everyday Spanish used in Spain:
   - `12-25`: `Natividad del Señor` → `Navidad`
@@ -11,7 +11,9 @@
   - `11-01`: `Todos los Santos` → `Día de Todos los Santos`
   - `12-06`: `Día de la Constitución Española` → `Día de la Constitución`
   - `ES-MD 05-02`: `Fiesta de la Comunidad de Madrid` → `Día de la Comunidad de Madrid`
-- **Verification**: Added regression assertions in `backend/tests/test_phase5a_workspace_ops.py`; `quality-gate.ps1 -Scope backend -Quiet` PASSED (`docs`, `arch`, `openapi`, `ruff`, `mypy`, `pytest`). Staying on `bugfix/es-holiday-names` awaiting acceptance/merge.
+- **Dark-Surface Logo Contrast (`BrandMark.tsx`, `AppShell.tsx`, `KioskPage.tsx`, `LoginPage.tsx`)**: Added `tone?: 'light' | 'dark'` to `ComplianceSealIcon`; renders crisp `#FFFFFF` on all `#0B1120` dark surfaces (desktop sidebar, mobile drawer, Kiosk header, Login desktop panel) while keeping `#2563EB` on light surfaces (Login mobile header, Onboarding).
+- **Browser Tab Favicon Visibility (`favicon.svg`, `favicon.ico`, `favicon-{16,32,48}.png`, `index.html`)**: Replaced low-contrast transparent dark-blue favicons with rounded `#2563EB` (dark-mode `#3B82F6` in SVG) badge + crisp `#FFFFFF` Compliance Seal across SVG/ICO/PNG and added `?v=2` cache-busting query params in `frontend/index.html`.
+- **Verification**: Added regression assertions in `backend/tests/test_phase5a_workspace_ops.py`; `quality-gate.ps1 -Scope backend -Quiet` PASSED + frontend `tsc --noEmit`, `eslint .`, `npm run build` PASSED. Staying on `bugfix/es-holiday-names` awaiting acceptance/merge.
 
 ## 2. Extended Break Absorption + Hide Unpaid Label + Employee Manual Clock Inputs (2026-12-11)
 

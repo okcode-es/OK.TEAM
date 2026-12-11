@@ -394,6 +394,7 @@ export function AppShell({
               <div className="flex min-w-0 items-center gap-2.5 px-1">
                 <ComplianceSealIcon
                   variant="small"
+                  tone="dark"
                   className="h-6 w-6 shrink-0"
                 />
                 <span
@@ -773,6 +774,7 @@ export function AppShell({
                   <SheetTitle className="flex items-center gap-2 text-sm font-semibold text-white">
                     <ComplianceSealIcon
                       variant="small"
+                      tone="dark"
                       className="h-6 w-6 shrink-0"
                     />
                     {t('brand')}

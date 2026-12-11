@@ -1,7 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>okTeam</title><g transform="translate(-23.18 -23.29) scale(1.181)">
-  <title id="title">okTeam Compliance Seal (Small Size Cut)</title>
-  <g id="symbol" fill="#2563EB">
-    <path d="M44.3 66.3 A104 104 0 0 1 189.7 44.3 L106 128 Z"/>
-    <path d="M218.0 76.0 A104 104 0 1 1 26.0 108.0 L106 188 Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>okTeam</title>
+  <style>
+    .bg { fill: #2563EB; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #3B82F6; }
+    }
+  </style>
+  <rect class="bg" width="256" height="256" rx="56" />
+  <g transform="translate(24 24) scale(0.8125)" fill="#FFFFFF">
+    <path d="M44.3 66.3 A104 104 0 0 1 189.7 44.3 L106 128 Z" />
+    <path d="M218.0 76.0 A104 104 0 1 1 26.0 108.0 L106 188 Z" />
   </g>
-</g></svg>
+</svg>
