@@ -13,7 +13,7 @@
   - `ES-MD 05-02`: `Fiesta de la Comunidad de Madrid` → `Día de la Comunidad de Madrid`
 - **Dark-Surface Logo Contrast (`BrandMark.tsx`, `AppShell.tsx`, `KioskPage.tsx`, `LoginPage.tsx`)**: Added `tone?: 'light' | 'dark'` to `ComplianceSealIcon`; renders crisp `#FFFFFF` on all `#0B1120` dark surfaces (desktop sidebar, mobile drawer, Kiosk header, Login desktop panel) while keeping `#2563EB` on light surfaces (Login mobile header, Onboarding).
 - **Browser Tab Favicon Visibility (`favicon.svg`, `favicon.ico`, `favicon-{16,32,48}.png`, `index.html`)**: Replaced low-contrast transparent dark-blue favicons with rounded `#2563EB` (dark-mode `#3B82F6` in SVG) badge + crisp `#FFFFFF` Compliance Seal across SVG/ICO/PNG and added `?v=2` cache-busting query params in `frontend/index.html`.
-- **Verification**: Added regression assertions in `backend/tests/test_phase5a_workspace_ops.py`; `quality-gate.ps1 -Scope backend -Quiet` PASSED + frontend `tsc --noEmit`, `eslint .`, `npm run build` PASSED. Staying on `bugfix/es-holiday-names` awaiting acceptance/merge.
+- **Verification**: Added regression assertions in `backend/tests/test_phase5a_workspace_ops.py`; `quality-gate.ps1 -Scope backend -Quiet` PASSED + frontend `tsc --noEmit`, `eslint .`, `npm run build` PASSED. Merged into `main` and pushed.
 
 ## 2. Extended Break Absorption + Hide Unpaid Label + Employee Manual Clock Inputs (2026-12-11)
 
