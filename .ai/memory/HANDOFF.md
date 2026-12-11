@@ -2,7 +2,20 @@
 
 > 硬限 `<= 5 KB`（仅保留最近 2 次交付 + 当前待办/运维项）。更早历史已归档至 [.ai/memory/archive/](archive/)。
 
-## 1. Extended Break Absorption + Hide Unpaid Label + Employee Manual Clock Inputs (2026-12-11)
+## 1. Spanish Holiday Names + Dark-Surface Logo & Favicon Contrast (`bugfix/es-holiday-names`, 2026-12-11)
+
+- **Natural Spanish Holiday Names (`backend/app/domain/holidays.py`)**: Replaced stiff BOE official/ecclesiastical phrasing with idiomatic everyday Spanish used in Spain:
+  - `12-25`: `Natividad del Señor` → `Navidad`
+  - `01-06`: `Epifanía del Señor` → `Día de los Reyes`
+  - `05-01`: `Fiesta del Trabajo` → `Día del Trabajador`
+  - `11-01`: `Todos los Santos` → `Día de Todos los Santos`
+  - `12-06`: `Día de la Constitución Española` → `Día de la Constitución`
+  - `ES-MD 05-02`: `Fiesta de la Comunidad de Madrid` → `Día de la Comunidad de Madrid`
+- **Dark-Surface Logo Contrast (`BrandMark.tsx`, `AppShell.tsx`, `KioskPage.tsx`, `LoginPage.tsx`)**: Added `tone?: 'light' | 'dark'` to `ComplianceSealIcon`; renders crisp `#FFFFFF` on all `#0B1120` dark surfaces (desktop sidebar, mobile drawer, Kiosk header, Login desktop panel) while keeping `#2563EB` on light surfaces (Login mobile header, Onboarding).
+- **Browser Tab Favicon Visibility (`favicon.svg`, `favicon.ico`, `favicon-{16,32,48}.png`, `index.html`)**: Replaced low-contrast transparent dark-blue favicons with rounded `#2563EB` (dark-mode `#3B82F6` in SVG) badge + crisp `#FFFFFF` Compliance Seal across SVG/ICO/PNG and added `?v=2` cache-busting query params in `frontend/index.html`.
+- **Verification**: Added regression assertions in `backend/tests/test_phase5a_workspace_ops.py`; `quality-gate.ps1 -Scope backend -Quiet` PASSED + frontend `tsc --noEmit`, `eslint .`, `npm run build` PASSED. Merged into `main` and pushed.
+
+## 2. Extended Break Absorption + Hide Unpaid Label + Employee Manual Clock Inputs (2026-12-11)
 
 - **Remove "不计薪" / Unpaid Break Labels**: Removed all unpaid-break labels (`不计薪` / `no remunerado` / `No retribuido`) from `WorkRingClockCard.tsx`, `SegmentedProgressBar.tsx`, `AttendancePage.tsx`, `BreakPolicyForm.tsx`, and `zh-CN.json` / `es-ES.json`.
 - **Automatic Extended Break on Late Clock-Out**:
@@ -13,15 +26,6 @@
   - `WorkRingClockCard.tsx`: inline `实时打卡 / 手动输入时间` (`HH:mm`, DST-safe `Europe/Madrid` -> UTC ISO) toggle for clock-in, break-start, break-end, and clock-out, plus full-day `ManualDayClockSheet` entry (clock-in, break start/end, clock-out).
   - `AttendancePage.tsx`: added a direct primary toolbar CTA (`attendance.manualDay.trigger`) for employee role (`!canCorrect && canSelfClock`) to open `ManualDayClockSheet` directly from the attendance page toolbar.
 - **Verification**: Added `backend/tests/test_extended_break_and_manual_clock.py` (`4` tests); `sync-contracts.ps1` + full `quality-gate.ps1 -Quiet` (`191/191` pytest, `i18n`, `tsc`, `eslint`, `17/17` vitest) + `npm run build` PASSED. Merged into `main` and pushed.
-
-## 2. Unify Brand Compliance Seal Logo Across Kiosk & Onboarding (2026-12-11)
-
-- **Shared Brand Component**: Extracted `ComplianceSealIcon` (`frontend/src/components/common/BrandMark.tsx`) supporting `variant="small"` (wide-channel optical cut for `<= 28px`) and `variant="standard"` (for `>= 32px`).
-- **Legacy Logo Fixes**:
-  - `frontend/src/features/attendance/KioskPage.tsx`: replaced legacy blue `ok` text square in the standalone Kiosk header with `<ComplianceSealIcon variant="small" className="h-7 w-7 shrink-0" />`.
-  - `frontend/src/features/auth/OnboardingPage.tsx`: replaced legacy blue dot placeholder in the onboarding header with `<ComplianceSealIcon variant="small" className="h-6 w-6 shrink-0" />` and added `translate="no"` to the brand text.
-  - `frontend/src/components/layout/AppShell.tsx` & `frontend/src/features/auth/LoginPage.tsx`: deduplicated inline Compliance Seal SVGs to use `ComplianceSealIcon`.
-- **Verification**: `quality-gate.ps1 -Scope frontend -Quiet` + `npm run build` PASSED. Merged into `main` and pushed.
 
 ## Pending Operational Follow-Ups (Free Pilot, ADR-021)
 

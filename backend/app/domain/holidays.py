@@ -60,20 +60,20 @@ def compute_easter_sunday(year: int) -> date:
 
 _FIXED_NATIONAL_HOLIDAYS: tuple[tuple[int, int, str, str], ...] = (
     (1, 1, "Año Nuevo", "元旦"),
-    (1, 6, "Epifanía del Señor", "三王节"),
-    (5, 1, "Fiesta del Trabajo", "国际劳动节"),
+    (1, 6, "Día de los Reyes", "三王节"),
+    (5, 1, "Día del Trabajador", "国际劳动节"),
     (8, 15, "Asunción de la Virgen", "圣母升天节"),
     (10, 12, "Fiesta Nacional de España", "西班牙国庆节"),
-    (11, 1, "Todos los Santos", "万圣节"),
-    (12, 6, "Día de la Constitución Española", "西班牙宪法日"),
+    (11, 1, "Día de Todos los Santos", "万圣节"),
+    (12, 6, "Día de la Constitución", "西班牙宪法日"),
     (12, 8, "Inmaculada Concepción", "圣母无染原罪节"),
-    (12, 25, "Natividad del Señor", "圣诞节"),
+    (12, 25, "Navidad", "圣诞节"),
 )
 
 # (month, day, name_es, name_zh)
 _FIXED_REGIONAL_HOLIDAYS: dict[str, tuple[tuple[int, int, str, str], ...]] = {
     "ES-MD": (
-        (5, 2, "Fiesta de la Comunidad de Madrid", "马德里自治区日"),
+        (5, 2, "Día de la Comunidad de Madrid", "马德里自治区日"),
         (7, 25, "Santiago Apóstol", "圣地亚哥节"),
     ),
     "ES-CT": (

@@ -611,6 +611,8 @@ def test_holidays_and_dashboards_admin_and_me(tmp_path: Path) -> None:
     for reg in SUPPORTED_REGION_CODES:
         hols = list_holidays_for_year(2026, reg)
         assert any(h.name_es == "Viernes Santo" and h.date == date(2026, 4, 3) for h in hols)
+        assert any(h.name_es == "Día de los Reyes" and h.date == date(2026, 1, 6) for h in hols)
+        assert any(h.name_es == "Navidad" and h.date == date(2026, 12, 25) for h in hols)
         assert any(h.scope.value == "regional" and h.region_code == reg for h in hols)
 
     now = datetime(2026, 11, 25, 10, 0, tzinfo=UTC)
