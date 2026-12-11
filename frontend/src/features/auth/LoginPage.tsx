@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { CheckCircle2, Eye, EyeOff, Loader2, X, Zap } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { ComplianceSealIcon } from '@/components/common/BrandMark'
 import { InlineNotice } from '@/components/ui/inline-notice'
 import { useAuth } from '@/features/auth/AuthContext'
 import { LoginFluidBackdrop } from '@/features/auth/LoginFluidBackdrop'
@@ -23,22 +24,7 @@ const DEV_PRESETS = [
 function BrandMark() {
   return (
     <div className="flex items-center gap-2.5">
-      <svg
-        className="h-8 w-8 shrink-0"
-        viewBox="0 0 256 256"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-      >
-        <path
-          d="M41.4 70.4 A104 104 0 0 1 193.7 47.3 L106 135 Z"
-          fill="#2563EB"
-        />
-        <path
-          d="M215.4 71.6 A104 104 0 1 1 27.2 102.2 L106 181 Z"
-          fill="#2563EB"
-        />
-      </svg>
+      <ComplianceSealIcon variant="standard" className="h-8 w-8 shrink-0" />
       <span
         translate="no"
         className="text-base font-semibold tracking-tight"
