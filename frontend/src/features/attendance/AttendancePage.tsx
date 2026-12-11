@@ -1130,6 +1130,22 @@ export function AttendancePage({
             </Button>
           )}
 
+          {/* Employee Manual Clock / Day Entry button */}
+          {!canCorrect && canSelfClock && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setManualDayDefaultDate(undefined)
+                setManualDayOpen(true)
+              }}
+              className="h-8 bg-[#2563EB] px-3 text-xs font-medium text-white hover:bg-blue-700"
+            >
+              <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('attendance.manualDay.trigger')}
+            </Button>
+          )}
+
           {/* Settings button */}
           <Button
             type="button"
