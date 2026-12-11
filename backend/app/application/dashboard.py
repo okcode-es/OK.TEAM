@@ -345,6 +345,7 @@ class GetAdminDashboardUseCase:
             )
             if did_mutate:
                 has_mutations = True
+            emp_target_daily_mins = compute_target_daily_minutes(emp.contracted_weekly_hours)
             emp_ledger_7d = evaluate_attendance_ledger(
                 employee_id=emp.id,
                 events=emp_events,
@@ -354,9 +355,15 @@ class GetAdminDashboardUseCase:
                 date_from=local_today - timedelta(days=6),
                 date_to=local_today,
                 break_policy=eff_policy,
+                target_daily_minutes=emp_target_daily_mins,
             )
             attendance_alerts_count += len(emp_ledger_7d.alerts)
-            sessions = fold_attendance_events(emp.id, emp_events, break_policy=eff_policy)
+            sessions = fold_attendance_events(
+                emp.id,
+                emp_events,
+                break_policy=eff_policy,
+                target_daily_minutes=emp_target_daily_mins,
+            )
             open_session = next((s for s in sessions if s.is_open), None)
 
             if open_session is not None:
@@ -792,7 +799,37 @@ class GetMyDashboardUseCase:
             actor_user_id=principal.user_id,
             effective_policy=eff_policy,
         )
-        sessions = fold_attendance_events(self_emp.id, emp_events, break_policy=eff_policy)
+        shifts = await self._shift_repo.list_by_employee_window(
+            principal.tenant_id,
+            self_emp.id,
+            window_start_utc=now - timedelta(hours=24),
+            window_end_utc=now + timedelta(hours=24),
+        )
+        today_shift = next(
+            (
+                sh
+                for sh in shifts
+                if sh.deleted_at is None
+                and sh.status == ShiftStatus.PUBLISHED
+                and sh.start_at_utc.astimezone(tz).date() == local_today
+            ),
+            None,
+        )
+        target_daily_minutes = (
+            max(
+                0,
+                int((today_shift.end_at_utc - today_shift.start_at_utc).total_seconds()) // 60
+                - today_shift.planned_break_minutes,
+            )
+            if today_shift is not None
+            else compute_target_daily_minutes(self_emp.contracted_weekly_hours)
+        )
+        sessions = fold_attendance_events(
+            self_emp.id,
+            emp_events,
+            break_policy=eff_policy,
+            target_daily_minutes=target_daily_minutes,
+        )
         open_session = next((s for s in sessions if s.is_open), None)
 
         worked_mins_today = sum(
@@ -842,32 +879,14 @@ class GetMyDashboardUseCase:
                     )
                 worked_mins_today += max(0, elapsed_total - open_break_total)
 
-        shifts = await self._shift_repo.list_by_employee_window(
-            principal.tenant_id,
+        today_segments = build_today_clock_segments(
             self_emp.id,
-            window_start_utc=now - timedelta(hours=24),
-            window_end_utc=now + timedelta(hours=24),
+            emp_events,
+            local_today,
+            now,
+            break_policy=eff_policy,
+            target_daily_minutes=target_daily_minutes,
         )
-        today_shift = next(
-            (
-                sh
-                for sh in shifts
-                if sh.deleted_at is None
-                and sh.status == ShiftStatus.PUBLISHED
-                and sh.start_at_utc.astimezone(tz).date() == local_today
-            ),
-            None,
-        )
-        target_daily_minutes = (
-            max(
-                0,
-                int((today_shift.end_at_utc - today_shift.start_at_utc).total_seconds()) // 60
-                - today_shift.planned_break_minutes,
-            )
-            if today_shift is not None
-            else compute_target_daily_minutes(self_emp.contracted_weekly_hours)
-        )
-        today_segments = build_today_clock_segments(self_emp.id, emp_events, local_today, now)
         scheduled_break_end_utc, _ = compute_auto_break_end_utc(
             emp_events,
             self_emp.id,
@@ -953,6 +972,7 @@ class GetMyDashboardUseCase:
             date_from=local_today - timedelta(days=30),
             date_to=local_today,
             break_policy=eff_policy,
+            target_daily_minutes=compute_target_daily_minutes(self_emp.contracted_weekly_hours),
         )
         notifs: list[DashboardNotificationItem] = [
             DashboardNotificationItem(

@@ -151,6 +151,9 @@ class AttendanceDayReview:
     updated_at: datetime
 
 
+EXTENDED_BREAK_REASON = "extended_break"
+
+
 @dataclass(frozen=True, slots=True)
 class WorkSession:
     employee_id: UUID
@@ -168,6 +171,8 @@ class WorkSession:
     source_event_ids: tuple[UUID, ...]
     paid_break_minutes: int = 0
     auto_deducted_break_minutes: int = 0
+    extended_break_minutes: int = 0
+    extended_break_reason: str | None = None
     segments: tuple[AttendanceSegment, ...] = ()
 
 
@@ -185,6 +190,8 @@ class DailyAttendanceSummary:
     alerts: tuple[ComplianceAlert, ...]
     total_paid_break_minutes: int = 0
     total_auto_deducted_break_minutes: int = 0
+    total_extended_break_minutes: int = 0
+    extended_break_reason: str | None = None
     segments: tuple[AttendanceSegment, ...] = ()
     planned_minutes: int = 0
     is_locked: bool = False
@@ -548,12 +555,133 @@ def _build_auto_deduct_segments(
     )
 
 
+def _apply_extended_break_to_segments(
+    segments: tuple[AttendanceSegment, ...],
+    clock_in_utc: datetime,
+    clock_out_utc: datetime,
+    extended_mins: int,
+) -> tuple[AttendanceSegment, ...]:
+    """Fold excess minutes beyond daily target into break segments."""
+    if extended_mins <= 0:
+        return segments
+
+    seg_list = list(segments)
+    brk_indices = [idx for idx, s in enumerate(seg_list) if s.type == SegmentType.BREAK]
+    if brk_indices:
+        brk_idx = brk_indices[-1]
+        brk_seg = seg_list[brk_idx]
+        if (
+            brk_idx + 1 < len(seg_list)
+            and seg_list[brk_idx + 1].type == SegmentType.WORK
+            and brk_seg.end_at is not None
+            and seg_list[brk_idx + 1].end_at is not None
+            and extended_mins <= seg_list[brk_idx + 1].duration_minutes
+        ):
+            next_seg = seg_list[brk_idx + 1]
+            new_brk_end = brk_seg.end_at + timedelta(minutes=extended_mins)
+            seg_list[brk_idx] = AttendanceSegment(
+                type=SegmentType.BREAK,
+                start_at=brk_seg.start_at,
+                end_at=new_brk_end,
+                duration_minutes=brk_seg.duration_minutes + extended_mins,
+                is_paid=brk_seg.is_paid,
+            )
+            remaining_work = next_seg.duration_minutes - extended_mins
+            if remaining_work > 0:
+                seg_list[brk_idx + 1] = AttendanceSegment(
+                    type=SegmentType.WORK,
+                    start_at=new_brk_end,
+                    end_at=next_seg.end_at,
+                    duration_minutes=remaining_work,
+                    is_paid=True,
+                )
+            else:
+                seg_list.pop(brk_idx + 1)
+            return tuple(seg_list)
+
+        # Fallback: trim work segments from the end and add extended_mins to the last break
+        to_trim = extended_mins
+        for idx in range(len(seg_list) - 1, -1, -1):
+            if to_trim <= 0:
+                break
+            cur = seg_list[idx]
+            if cur.type != SegmentType.WORK:
+                continue
+            cut = min(cur.duration_minutes, to_trim)
+            new_dur = cur.duration_minutes - cut
+            to_trim -= cut
+            if new_dur > 0:
+                seg_list[idx] = AttendanceSegment(
+                    type=SegmentType.WORK,
+                    start_at=cur.start_at,
+                    end_at=cur.end_at,
+                    duration_minutes=new_dur,
+                    is_paid=True,
+                )
+            else:
+                seg_list[idx] = AttendanceSegment(
+                    type=SegmentType.WORK,
+                    start_at=cur.start_at,
+                    end_at=cur.start_at,
+                    duration_minutes=0,
+                    is_paid=True,
+                )
+        seg_list[brk_idx] = AttendanceSegment(
+            type=SegmentType.BREAK,
+            start_at=brk_seg.start_at,
+            end_at=brk_seg.end_at,
+            duration_minutes=brk_seg.duration_minutes + extended_mins,
+            is_paid=brk_seg.is_paid,
+        )
+        return tuple(s for s in seg_list if s.type == SegmentType.BREAK or s.duration_minutes > 0)
+
+    # No existing break segment: insert a centered break segment of extended_mins
+    gross_mins = max(0, int((clock_out_utc - clock_in_utc).total_seconds()) // 60)
+    work_mins = max(0, gross_mins - extended_mins)
+    first_work = work_mins // 2
+    second_work = work_mins - first_work
+    b_start = clock_in_utc + timedelta(minutes=first_work)
+    b_end = b_start + timedelta(minutes=extended_mins)
+    out: list[AttendanceSegment] = []
+    if first_work > 0:
+        out.append(
+            AttendanceSegment(
+                type=SegmentType.WORK,
+                start_at=clock_in_utc,
+                end_at=b_start,
+                duration_minutes=first_work,
+                is_paid=True,
+            )
+        )
+    out.append(
+        AttendanceSegment(
+            type=SegmentType.BREAK,
+            start_at=b_start,
+            end_at=b_end,
+            duration_minutes=extended_mins,
+            is_paid=False,
+        )
+    )
+    if second_work > 0:
+        out.append(
+            AttendanceSegment(
+                type=SegmentType.WORK,
+                start_at=b_end,
+                end_at=clock_out_utc,
+                duration_minutes=second_work,
+                is_paid=True,
+            )
+        )
+    return tuple(out)
+
+
 def fold_attendance_events(
     employee_id: UUID,
     events: list[AttendanceEvent],
     *,
     break_policy: EffectiveBreakPolicy | None = None,
     now_utc: datetime | None = None,
+    target_daily_minutes: int | None = None,
 ) -> tuple[WorkSession, ...]:
     """Fold raw and correction events into chronological WorkSessions, enforcing state machine."""
     effective = _resolve_effective_punches(events)
@@ -561,6 +689,7 @@ def fold_attendance_events(
         return ()
 
     sessions: list[WorkSession] = []
+    daily_net_accumulated: dict[date, int] = defaultdict(int)
     state = _ShiftState.NOT_CLOCKED_IN
 
     current_in: _EffectivePunch | None = None
@@ -705,6 +834,27 @@ def fold_attendance_events(
             local_dt = current_in.occurred_at_utc.astimezone(
                 resolve_timezone(current_in.store_timezone)
             )
+            session_local_date = local_dt.date()
+
+            extended_break_mins = 0
+            extended_reason: str | None = None
+            if target_daily_minutes is not None and target_daily_minutes > 0:
+                remaining_target = max(
+                    0, target_daily_minutes - daily_net_accumulated[session_local_date]
+                )
+                if net_mins > remaining_target:
+                    extended_break_mins = net_mins - remaining_target
+                    break_mins += extended_break_mins
+                    net_mins = remaining_target
+                    extended_reason = EXTENDED_BREAK_REASON
+                    final_segments = _apply_extended_break_to_segments(
+                        final_segments,
+                        current_in.occurred_at_utc,
+                        punch.occurred_at_utc,
+                        extended_break_mins,
+                    )
+            daily_net_accumulated[session_local_date] += net_mins
+
             has_corrections = has_corrections or punch.is_corrected
             event_ids.append(punch.event_id)
 
@@ -713,7 +863,7 @@ def fold_attendance_events(
                     employee_id=employee_id,
                     store_id=current_in.store_id,
                     store_timezone=current_in.store_timezone,
-                    local_date=local_dt.date(),
+                    local_date=session_local_date,
                     clock_in_utc=current_in.occurred_at_utc,
                     clock_out_utc=punch.occurred_at_utc,
                     break_minutes=break_mins,
@@ -725,6 +875,8 @@ def fold_attendance_events(
                     source_event_ids=tuple(event_ids),
                     paid_break_minutes=paid_break_mins,
                     auto_deducted_break_minutes=auto_deducted_mins,
+                    extended_break_minutes=extended_break_mins,
+                    extended_break_reason=extended_reason,
                     segments=final_segments,
                 )
             )
@@ -879,10 +1031,15 @@ def evaluate_attendance_ledger(
     date_to: date | None = None,
     break_policy: EffectiveBreakPolicy | None = None,
     now_utc: datetime | None = None,
+    target_daily_minutes: int | None = None,
 ) -> AttendanceLedgerReport:
     """Fold events and evaluate all 6 Spanish statutory labor law rules."""
     all_sessions = fold_attendance_events(
-        employee_id, events, break_policy=break_policy, now_utc=now_utc
+        employee_id,
+        events,
+        break_policy=break_policy,
+        now_utc=now_utc,
+        target_daily_minutes=target_daily_minutes,
     )
     alerts: list[ComplianceAlert] = []
 
@@ -1100,6 +1257,8 @@ def evaluate_attendance_ledger(
         total_break = sum(s.break_minutes for s in day_sessions)
         total_paid_break = sum(s.paid_break_minutes for s in day_sessions)
         total_auto_deduct = sum(s.auto_deducted_break_minutes for s in day_sessions)
+        total_extended_break = sum(s.extended_break_minutes for s in day_sessions)
+        extended_reason = EXTENDED_BREAK_REASON if total_extended_break > 0 else None
         total_net = sum(s.net_minutes for s in day_sessions)
         day_segments = tuple(
             sorted(
@@ -1122,6 +1281,8 @@ def evaluate_attendance_ledger(
                 alerts=tuple(alerts_by_date.get(dt, [])),
                 total_paid_break_minutes=total_paid_break,
                 total_auto_deducted_break_minutes=total_auto_deduct,
+                total_extended_break_minutes=total_extended_break,
+                extended_break_reason=extended_reason,
                 segments=day_segments,
                 daily_limit_minutes=daily_limit_minutes,
             )

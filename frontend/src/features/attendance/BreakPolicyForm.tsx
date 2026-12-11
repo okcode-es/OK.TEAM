@@ -571,7 +571,7 @@ function ScopedBreakPolicyForm({
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
             )}
           >
-            {isEs ? 'No retribuido (se descuenta)' : '不计薪（从工时扣除）'}
+            {isEs ? 'Se descuenta de la jornada' : '从工时扣除'}
           </button>
           <button
             type="button"

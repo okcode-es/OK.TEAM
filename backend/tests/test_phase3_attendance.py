@@ -1180,8 +1180,10 @@ def test_api_attendance_clock_kiosk_corrections_rbac_and_csv() -> None:
     assert res_acc_ledger.status_code == 200
     items = res_acc_ledger.json()["items"]
     emp1_item = next(i for i in items if i["employee_id"] == str(ids["emp_a1"]))
-    # 06:30Z to 15:30Z = 9h gross - 30m break = 8.50h net
-    assert Decimal(str(emp1_item["total_net_hours"])) == Decimal("8.50")
+    # 06:30Z-15:30Z (9h) - 30m break = 8.50h -> +30m extended break, 8.00h net
+    assert Decimal(str(emp1_item["total_net_hours"])) == Decimal("8.00")
+    assert emp1_item["sessions"][0]["extended_break_minutes"] == 30
+    assert emp1_item["sessions"][0]["extended_break_reason"] == "extended_break"
     assert len(emp1_item["events"]) == 6  # 4 raw + 1 correction + 1 unassigned_ev
 
     # 13. Employee sees ONLY self in ledger, and gets 403 querying/exporting another employee
@@ -1246,7 +1248,7 @@ def test_api_attendance_clock_kiosk_corrections_rbac_and_csv() -> None:
     csv_body = res_csv.text
     assert csv_body.startswith("\ufeffRazón Social,CIF,Código Centro,Nombre Centro")
     assert "Bar Madrid Centro S.L.,B12345678,MAD-SOL,Centro Sol,Europe/Madrid,EMP-001" in csv_body
-    assert ",30,8.50,Sí," in csv_body
+    assert ",60,8.00,Sí," in csv_body
     # Formula injection neutralized with leading single quote
     assert "'=CMD|' /C calc'!A0" in csv_body
 

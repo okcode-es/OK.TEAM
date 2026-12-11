@@ -192,14 +192,10 @@ export function SegmentedProgressBar({
       }
 
       const paidSuffix =
-        part.kind === 'break'
-          ? part.isPaid
-            ? isEs
-              ? ' (remunerado)'
-              : ' (计薪)'
-            : isEs
-              ? ' (no remunerado)'
-              : ' (不计薪)'
+        part.kind === 'break' && part.isPaid
+          ? isEs
+            ? ' (remunerado)'
+            : ' (带薪)'
           : ''
 
       const tooltipText = `${labelPrefix} ${startHm}–${endHm} · ${durText}${paidSuffix}`

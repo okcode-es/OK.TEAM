@@ -589,8 +589,9 @@
       "clearSelection": "Limpiar",
       "periodBreakdownTitle": "Desglose por tramos del período",
       "paid": "remunerado",
-      "unpaid": "no remunerado",
       "autoDeductedBreakNote": "Incluye {{minutes}} min de pausa deducida automáticamente",
+      "extendedBreakNote": "Incluye descanso prolongado +{{minutes}} min",
+      "extendedBreakShort": "Prolongado +{{minutes}}m",
       "historyTitle": "Historial de horario y descansos",
       "effectiveBreakPolicy": "Política de descanso efectiva",
       "inheritanceSource": "Origen de la regla",
@@ -1211,6 +1212,14 @@
       "pause": "Pausar",
       "resume": "Reanudar",
       "clockOut": "Salir"
+    },
+    "manualPanel": {
+      "modeLive": "Tiempo real",
+      "modeManual": "Hora manual",
+      "clockInLabel": "Hora de entrada",
+      "breakOrOutLabel": "Hora de pausa / salida",
+      "resumeOrOutLabel": "Hora de fin de pausa / salida",
+      "invalidTime": "Introduce una hora válida (HH:MM)"
     }
   },
   "mobile": {

@@ -8617,6 +8617,22 @@
             "type": "integer",
             "title": "Total Auto Deducted Break Minutes"
           },
+          "total_extended_break_minutes": {
+            "type": "integer",
+            "title": "Total Extended Break Minutes",
+            "default": 0
+          },
+          "extended_break_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extended Break Reason"
+          },
           "review_status": {
             "anyOf": [
               {
@@ -14104,6 +14120,22 @@
             },
             "type": "array",
             "title": "Source Event Ids"
+          },
+          "extended_break_minutes": {
+            "type": "integer",
+            "title": "Extended Break Minutes",
+            "default": 0
+          },
+          "extended_break_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extended Break Reason"
           }
         },
         "type": "object",

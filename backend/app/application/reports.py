@@ -207,6 +207,9 @@ class GetExecutiveSummaryUseCase:
                     if policy_lookup is not None
                     else None
                 ),
+                target_daily_minutes=int(
+                    (emp.contracted_weekly_hours * Decimal(60) / Decimal(5)).to_integral_value()
+                ),
             )
             total_worked += ledger.total_net_hours
             total_regular += ledger.regular_hours
@@ -364,6 +367,9 @@ class GetAttendanceSummaryReportUseCase:
                     resolve_policy_for_employee(emp, policy_lookup)
                     if policy_lookup is not None
                     else None
+                ),
+                target_daily_minutes=int(
+                    (emp.contracted_weekly_hours * Decimal(60) / Decimal(5)).to_integral_value()
                 ),
             )
             worked_days = len({s.local_date for s in ledger.sessions if not s.is_open})
