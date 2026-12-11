@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Building2, LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiClient, extractApiError } from '@/api/client'
+import { ComplianceSealIcon } from '@/components/common/BrandMark'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { InlineNotice } from '@/components/ui/inline-notice'
@@ -71,11 +72,11 @@ export function OnboardingPage() {
       <div className="mx-auto max-w-xl space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
+            <ComplianceSealIcon variant="small" className="h-6 w-6 shrink-0" />
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#2563EB]"
-              aria-hidden="true"
-            />
-            <span className="text-sm font-semibold text-slate-900">
+              translate="no"
+              className="text-sm font-semibold tracking-tight text-slate-900"
+            >
               {t('brand')}
             </span>
           </div>
