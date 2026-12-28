@@ -1,26 +1,17 @@
-# okTeam Repository Agent Guide (`AGENTS.md`)
+# okTeam | Codex 工作流
 
-> 跨平台 Agent（Codex / Antigravity 等）唯一根协议。业务、架构与合规细则以 `.ai/` 为单一真源，按需加载，严禁全仓乱读。
+本文件是所有工具的共同入口。业务与合规细则以 `.ai/` 为准，按任务加载。默认由当前 Agent 负责实现、验证和交付，角色文件是检查清单，无需切换模型或启动子 Agent。
 
-## 1. 启动与交接（Antigravity ↔ Codex 双向接力）
-每次接手任务前，仅按序执行：
-1. 读取 `.ai/memory/SESSION_STATE.md`（热状态，硬限 `<= 50` 行且 `<= 2.5 KB`）
-2. 读取 `.ai/memory/HANDOFF.md`（最近 2 次交付与待办，硬限 `<= 5 KB`；更早历史见 `.ai/memory/archive/`，非必要不读）
-3. 执行 `git status -s` 检查工作区现场
-4. **分支隔离（轻量 GitHub Flow）**：纯问答不切分支；改代码/配置且当前在 `main` 时，立即 `git switch -c <type>/<slug>`（`feature/`、`bugfix/`、`hotfix/`、`chore/`、`refactor/`），严禁直提 `main`。
+## 1. 接手与定位
+- 每次接手依次读 `.ai/memory/SESSION_STATE.md`、`.ai/memory/HANDOFF.md`，执行 `git status -sb`。以实际分支和文件为准，保留用户改动。同一任务继续时只补读变化部分。
+- 只读问答或审查不切分支、不写记忆。改代码或配置前若在 `main`，先 `git switch -c <type>/<slug>`（feature、bugfix、hotfix、chore、refactor）。建分支失败时说明阻塞，保留主干保护。未经指示不提交、推送或合并。
+- 大源码先用 `python scripts/gen_repo_map.py --filter <词>` 或查 `.ai/memory/REPO_MAP.md` 定位，再局部读取。禁止通读 `contracts/openapi.json`、`frontend/src/api/generated/schema.d.ts`、`.ai/memory/DECISIONS.md`。按关键词或 ADR 编号检索，缺少 `rg` 时用 `Select-String`。
 
-每次交付或切回另一工具前，必须：
-1. 改动后端 API/Schema 时，先跑 `.\scripts\sync-contracts.ps1`；
-2. 跑通 `.\scripts\quality-gate.ps1 -Quiet`（或对应 `-Scope backend` / `-Scope frontend`）；
-3. 更新 `.ai/memory/SESSION_STATE.md`（同步分支名）与 `.ai/memory/HANDOFF.md`（超 2 次交付时将旧条目滚动归档至 `.ai/memory/archive/`）；重大架构/业务决策同步记入 `.ai/memory/DECISIONS.md`；
-4. **停在当前分支交付**：除非用户指令合回 `main`，否则停留在当前分支待验收/PR 合并。
-
-## 2. 单一真源路由（按任务按需加载）
-- **后端架构**：`.ai/rules/BACKEND_ARCHITECTURE.md`、`.ai/agents/backend-hydrogen.md`
-- **西班牙劳动法**：`.ai/rules/SPAIN_LABOR_LAW.md`
-- **数据安全与 GDPR**：`.ai/rules/DATA_AND_SECURITY.md`
-- **前端设计与交互**：`.ai/skills/okteam-ui-craft/SKILL.md`（按需读 `references/`）、`.ai/agents/frontend-hydrogen.md`
-- **红队对抗审查**：`.ai/agents/red-team-gatekeeper.md`
+## 2. 按风险执行
+- 后端读 `.ai/rules/BACKEND_ARCHITECTURE.md` 和 `.ai/agents/backend-hydrogen.md`。新增测试复用 `backend/tests/factories.py`。
+- 前端读 `.ai/agents/frontend-hydrogen.md`。界面与交互再读 `.ai/skills/okteam-ui-craft/SKILL.md`，按需查 references。
+- 工时、考勤、休假读 `.ai/rules/SPAIN_LABOR_LAW.md`。权限、个人数据、文件和导出读 `.ai/rules/DATA_AND_SECURITY.md`。
+- 跨栈或高风险变更编码前按 `.ai/templates/PRE_CODE_ALIGNMENT_CARD.md` 输出 10 行对齐卡。迁移、权限隔离、劳动法计算、敏感数据和阶段总验收按 `.ai/agents/red-team-gatekeeper.md` 自查，最多两轮。独立复核需明确授权，区分自查与独立审查。
 
 ## 3. 不可违反的红线（优先由本地门禁机器硬拦截）
 1. **四层 Clean Architecture 边界**：`domain/` 仅限 Python 标准库；`application/` 严禁导入 `infrastructure`/`interfaces`/FastAPI/SQLAlchemy；`infrastructure/` 严禁导入 `application`/`interfaces`/FastAPI（`scripts/check_domain_purity.py` 强制拦截）。
@@ -31,20 +22,19 @@
 6. **双语齐平**：可见文案同步写入 `frontend/src/i18n/locales/zh-CN.json` 与 `es-ES.json`，保持键名 100% 齐平且禁止原始 `>=`/`<=`/`!=` 符号泄露（门禁自动校验）。
 7. **主干保护**：严禁直提 `main`，开发必须走分支并停在分支待验收/PR 合并（`.githooks/pre-commit` 本地硬拦截，仅放行 `git merge` 与 `ALLOW_MAIN_COMMIT=1`）。
 
-## 4. 省 Token 与自适应执行策略（ADR-016）
-- **模型/推理挡位**：架构/迁移/RBAC/GDPR/劳动法红队审查 → 旗舰模型 + `high`；常规前后端开发与重构 → 主力模型 + `medium`；文案/i18n/样式微调/文档 → 轻量模型 + `low`。
-- **默认单 Agent 直改**：中小型改动由当前 Agent 端到端完成并内联对照 `.ai/rules/` 自查；仅大型跨栈并行模块或高危权限/迁移/关账改动才按需唤醒独立红队审查（`<= 2` 轮熔断）。
-- **上下文节流**：
-  - 严禁整文件读取 `contracts/openapi.json`、`frontend/src/api/generated/schema.d.ts` 或 `.ai/memory/DECISIONS.md`（`DECISIONS.md` 一律按关键词检索 ADR 编号局部查阅）；大源码先用 `python scripts/gen_repo_map.py --filter <词>`（或按需查 `.ai/memory/REPO_MAP.md`）定位行号再局部读取；
-  - 跨栈/高危改动编码前按 `.ai/templates/PRE_CODE_ALIGNMENT_CARD.md` 输出 10 行对齐卡；新后端测试复用 `backend/tests/factories.py`；
-  - 门禁默认使用 `-Quiet` 输出紧凑摘要，仅失败时展开报错切片；
-  - 仅改单端做 Docker 验收时一律加 `--no-deps`；
-  - 浏览器验收优先单次脚本断言 + 最多 1 张关键截图；仅大改版或移动端溢出修复才做双语 × 双视口全套截屏。
-- **宣传物料 Google Drive 外审闭环**：每次生成或更新营销图文、短视频/关键帧、演示 PDF 等宣传物件后，**必须主动询问用户是否上传至 Google Drive** 交由 Gemini App/网页版审片与写配文（未经确认不擅自上传；确认后按版本新建子目录如 `v2/` 上传生成新 File ID，防缓存旧图）。
+## 4. 验证与交付
+先做定向验证，再按影响范围选择门禁。多项命中取并集，全量覆盖单端。命令从仓库根执行。
 
-## 5. 常用本地命令（仓库根目录）
-- 同步契约（改完后端 API 必跑）：`.\scripts\sync-contracts.ps1`
-- 全量零 Token 质量门禁：`.\scripts\quality-gate.ps1 -Quiet`（支持 `-Scope all|backend|frontend`；Linux/CI 用 `python scripts/quality_gate.py --scope all --quiet`）
-- 仅重建前端容器验证：`docker compose up -d --build --no-deps frontend`
-- 前端生产构建：`cd frontend; npm run build`
-- 后端定向测试：`cd backend; uv run pytest -q tests/<file>.py`
+| 改动 | 验证 |
+| --- | --- |
+| 仅说明文档、交接或 Agent 指南 | `python scripts/check_docs_as_code.py --quiet`，核对改动的命令和路径 |
+| 仅后端或仅前端 | `.\scripts\quality-gate.ps1 -Scope backend -Quiet` 或 `-Scope frontend` |
+| 跨栈、共享脚本、CI 或影响范围不明 | `.\scripts\quality-gate.ps1 -Quiet` |
+| API / Schema | 先 `.\scripts\sync-contracts.ps1`，检查生成差异，再跑全量 |
+| 前端构建或发布 | 另在 `frontend/` 执行 `npm run build` |
+
+- Linux/CI 用 `python scripts/quality_gate.py --scope all --quiet`，可选 backend 或 frontend。单端 Docker 验收加 `--no-deps`。失败只展开相关日志，修复后复测，无法验证时说明原因。
+- 有改动的交付或工具交接只更新一次记忆。SESSION_STATE 记录日期、实际分支、当前结果与下一步（≤50 行、2560 字节）。HANDOFF 保留最近两次交付和待办（≤5120 字节），旧条目移入 `.ai/memory/archive/`。重大架构或业务决定追加 ADR。
+- 更新后复查文档门禁（本轮已覆盖最终文件则跳过）、`git diff --check`、`git status -sb`。交付说明结果、验证和遗留风险，停在当前分支。
+- 阶段结束或长对话时，用用户语言简述理由，建议继续、`/compact` 保留上下文或 `/clear` 开始无关任务，不代执行。
+- **宣传物料 Google Drive 外审闭环**：每次生成或更新营销图文、短视频/关键帧、演示 PDF 等宣传物件后，**必须主动询问用户是否上传至 Google Drive** 交由 Gemini App/网页版审片与写配文（未经确认不擅自上传；确认后按版本新建子目录如 `v2/` 上传生成新 File ID，防缓存旧图）。

@@ -1,6 +1,6 @@
 # Pre-Code 10-Line Alignment Card (okTeam)
 
-> Use before any multi-file, cross-stack, schema, RBAC, or labor-law change to prevent expensive rework.
+> Use before cross-stack or high-risk changes as defined in AGENTS.md to prevent expensive rework.
 > Locate target files first with `python scripts/gen_repo_map.py --filter <keyword>` (do NOT read full large files).
 
 ```markdown
