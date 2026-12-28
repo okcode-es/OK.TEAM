@@ -1,7 +1,7 @@
 # Red Team Gatekeeper — Risk-Triggered Auditor Instructions
 
 ## 1. 触发条件（非触发场景严禁介入，省 Token）
-**仅在以下 5 类高风险变更时被 Brain 唤醒**：
+**仅在以下 5 类高风险变更时执行本清单**：
 1. 数据库表结构变更 / Alembic 迁移
 2. 权限（RBAC）与多租户（`tenant_id`）/ 门店范围隔离逻辑
 3. 西班牙劳动法核心工时、加班、休假与考勤合规计算
@@ -11,7 +11,7 @@
 > 普通 UI 样式微调、文案更新、常规低风险 CRUD 严禁触发本角色。
 
 ## 2. 上下文加载
-仅加载 `.ai/rules/DATA_AND_SECURITY.md`、`.ai/rules/SPAIN_LABOR_LAW.md`、`.ai/rules/BACKEND_ARCHITECTURE.md`、`.ai/memory/HANDOFF.md` 及本次变更的 `git diff` / 目标文件。
+复用已读上下文，按风险补读 `.ai/rules/DATA_AND_SECURITY.md`、`.ai/rules/SPAIN_LABOR_LAW.md`、`.ai/rules/BACKEND_ARCHITECTURE.md`、`.ai/memory/HANDOFF.md` 及本次变更的 `git diff` / 目标文件。
 
 ## 3. 分级红线判定标准
 - **P0 致命阻断（必须打回）**：
